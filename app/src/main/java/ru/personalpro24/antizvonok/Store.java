@@ -27,10 +27,19 @@ final class Store {
             p(c).edit().putString("history",arr.toString()).putLong("total",p(c).getLong("total",0)+1).apply();
         }catch(Exception ignored){}
     }
+    static long[] historyTimes(Context c){
+        JSONArray h=history(c);long[] times=new long[h.length()];
+        for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);times[i]=o==null?0:o.optLong("time");}
+        return times;
+    }
+    static int todayCount(Context c){
+        Calendar now=Calendar.getInstance();
+        return CallStats.counts(historyTimes(c),CallStats.dayStarts(now,1),now.getTimeInMillis())[0];
+    }
     static synchronized void diagnostic(Context c,String status){
         p(c).edit().putLong("lastScreened",System.currentTimeMillis()).putString("lastOutcome",status).apply();
     }
-    static final String[] BOOL={"enabled","unknown","contactsFirst","spam","prefix","scheduled","hidden","foreign","notifications","autoUpdate","light","repeat"};
+    static final String[] BOOL={"enabled","unknown","contactsFirst","spam","prefix","scheduled","hidden","foreign","notifications","autoUpdate","light","repeat","summaryNotifications"};
     static final String[] LIST={"white","black","prefixes","spamNumbers"};
     static JSONObject backup(Context c)throws JSONException {
         JSONObject o=new JSONObject();o.put("format",1);SharedPreferences p=p(c);

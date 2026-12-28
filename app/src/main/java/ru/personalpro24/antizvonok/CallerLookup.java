@@ -44,5 +44,5 @@ final class CallerLookup {
             }catch(Exception ignored){}
         });
     }
-    static boolean enabled(Context c,String endpoint){return Store.p(c).getBoolean("callerLookup",false)&&endpoint.equals(Store.p(c).getString("callerEndpoint",""));}
+    static boolean enabled(Context c,String endpoint){return Store.p(c).getBoolean("callerLookup",false)&&available()&&endpoint.equals(PROVIDER);}
 }

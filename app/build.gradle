@@ -10,8 +10,8 @@ android {
         applicationId 'ru.personalpro24.antizvonok'
         minSdk 29
         targetSdk 35
-        versionCode 8
-        versionName '2.5.1'
+        versionCode 9
+        versionName '3.0'
     }
     signingConfigs {
         if (keyFile && keyPass && aliasName && aliasPass) {
@@ -40,7 +40,7 @@ tasks.register('verifyRules', JavaExec) {
     args layout.buildDirectory.file('test-results/rules/TEST-RulesTest.xml').get().asFile.absolutePath
 }
 tasks.register('compileRulesChecks', JavaCompile) {
-    source = files('src/main/java/ru/personalpro24/antizvonok/Rules.java', '../tests/RulesTest.java', 'src/main/java/ru/personalpro24/antizvonok/NumberFile.java')
+    source = files('src/main/java/ru/personalpro24/antizvonok/Rules.java', '../tests/RulesTest.java', 'src/main/java/ru/personalpro24/antizvonok/CallStats.java', 'src/main/java/ru/personalpro24/antizvonok/NumberFile.java')
     classpath = files()
     destinationDirectory = layout.buildDirectory.dir('rule-checks')
     options.encoding = 'UTF-8'

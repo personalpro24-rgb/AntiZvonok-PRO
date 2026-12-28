@@ -52,6 +52,13 @@ public class RulesTest {
         c.repeat=false;eq(null,Rules.blockReason(c,n,Rules.Contact.NO,0));
         c.repeat=true;c.paused=true;eq(null,Rules.blockReason(c,n,Rules.Contact.NO,0));c.paused=false;
         c.repeated=Set.of();eq(null,Rules.blockReason(c,n,Rules.Contact.NO,0));
+        Calendar now=Calendar.getInstance(TimeZone.getTimeZone("Europe/Berlin"));
+        now.clear();now.set(2026,Calendar.MARCH,30,12,0,0);
+        long[] days=CallStats.dayStarts(now,3);
+        eq(4,days.length);eq(23L*3600000,days[2]-days[1]);
+        int[] daily=CallStats.counts(new long[]{days[0]-1,days[0],days[1]-1,days[1],days[2],now.getTimeInMillis(),now.getTimeInMillis()+1,days[3]},days,now.getTimeInMillis());
+        eq(2,daily[0]);eq(1,daily[1]);eq(2,daily[2]);
+        eq(30,CallStats.counts(new long[0],CallStats.dayStarts(now,30),now.getTimeInMillis()).length);
         System.out.println("PASS: "+count+" rule and file checks");
         if(args.length>0){java.nio.file.Path report=java.nio.file.Path.of(args[0]);java.nio.file.Files.createDirectories(report.getParent());java.nio.file.Files.writeString(report,"<testsuite name=\"RulesTest\" tests=\""+count+"\" failures=\"0\" errors=\"0\" skipped=\"0\"></testsuite>");}
     }

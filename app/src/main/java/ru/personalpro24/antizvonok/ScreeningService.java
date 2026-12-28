@@ -52,7 +52,7 @@ public final class ScreeningService extends CallScreeningService {
         try{
             respondToCall(d,new CallResponse.Builder().setDisallowCall(block).setRejectCall(block)
                 .setSkipCallLog(false).setSkipNotification(block).build());
-            WORKERS.execute(()->{Store.diagnostic(this,outcome);if(block){Store.log(this,number,reason);notifyBlocked(number,reason);}if(Store.p(this).getBoolean("callerLookup",false)&&Rules.validNumber(number)&&contact(this,"+"+number)==Rules.Contact.NO)CallerLookup.request(this,number,label->notifyCaller(number,label));});
+            WORKERS.execute(()->{Store.diagnostic(this,outcome);if(block){Store.log(this,number,reason);notifyBlocked(number,reason);ProtectionWidget.refresh(this);}if(CallerLookup.available()&&Store.p(this).getBoolean("callerLookup",false)&&Rules.validNumber(number)&&contact(this,"+"+number)==Rules.Contact.NO)CallerLookup.request(this,number,label->notifyCaller(number,label));});
         }catch(Exception ignored){WORKERS.execute(()->Store.diagnostic(this,"Ошибка ответа Android: результат неизвестен"));}
     }
     private void notifyCaller(String number,String label){
@@ -68,7 +68,8 @@ public final class ScreeningService extends CallScreeningService {
             if(m==null)return;
             m.createNotificationChannel(new NotificationChannel("blocked","Заблокированные звонки",NotificationManager.IMPORTANCE_LOW));
             PendingIntent pi=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-            m.notify(248121,new Notification.Builder(this,"blocked").setSmallIcon(android.R.drawable.ic_menu_call).setContentTitle("Звонок заблокирован").setContentText(reason).setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(pi).setAutoCancel(true).build());
+            boolean summary=Store.p(this).getBoolean("summaryNotifications",false);
+            m.notify(248121,new Notification.Builder(this,"blocked").setSmallIcon(android.R.drawable.ic_menu_call).setContentTitle(summary?"Защита от звонков":"Звонок заблокирован").setContentText(summary?new java.text.SimpleDateFormat("dd.MM",java.util.Locale.getDefault()).format(new java.util.Date())+": "+Store.todayCount(this)+" блокировок в журнале":reason).setOnlyAlertOnce(summary).setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(pi).setAutoCancel(true).build());
         }catch(Exception ignored){}
     }
 }

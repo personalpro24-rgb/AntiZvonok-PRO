@@ -1,0 +1,12 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:background="@drawable/widget_background">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="АнтиЗвонок PRO" android:textColor="#E7F5F0" android:textStyle="bold" android:textSize="15sp"/>
+    <TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#65E5B6" android:textSize="14sp" android:paddingTop="4dp"/>
+    <TextView android:id="@+id/widget_total" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#B6C7CF" android:textSize="12sp" android:paddingTop="3dp"/>
+    <TextView android:id="@+id/widget_toggle" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="40dp" android:gravity="center" android:background="@drawable/widget_button" android:textColor="#E7F5F0" android:textSize="14sp" android:textStyle="bold"/>
+</LinearLayout>
