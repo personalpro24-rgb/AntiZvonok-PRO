@@ -1,0 +1,11 @@
+Java rule engine: PASS 25 checks (compiled by JDK compiler and executed).
+All six Java application files: syntactic parser check (see actual log below).
+Manifest, style and vector icon: parsed XML.
+Full Android APK compilation, Android device and Windows scripts execution: not performed (SDK, Gradle and Windows not available in cloud workspace).
+GitHub repo check: connected identity personalpro24-rgb; proposed repository AntiZvonok-PRO returned 404; not created/published.
+Parsed app/src/main/java/ru/personalpro24/antizvonok/MainActivity.java
+Parsed app/src/main/java/ru/personalpro24/antizvonok/Rules.java
+Parsed app/src/main/java/ru/personalpro24/antizvonok/Store.java
+Parsed app/src/main/java/ru/personalpro24/antizvonok/ApkProvider.java
+Parsed app/src/main/java/ru/personalpro24/antizvonok/Updater.java
+Parsed app/src/main/java/ru/personalpro24/antizvonok/ScreeningService.java

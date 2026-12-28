@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' }
+def keyFile = System.getenv('ANTIZVONOK_KEYSTORE') ?: System.getenv('KEYSTORE_PATH')
+def keyPass = System.getenv('ANTIZVONOK_STORE_PASSWORD') ?: System.getenv('KEYSTORE_PASSWORD')
+def aliasName = System.getenv('ANTIZVONOK_KEY_ALIAS') ?: System.getenv('KEY_ALIAS')
+def aliasPass = System.getenv('ANTIZVONOK_KEY_PASSWORD') ?: System.getenv('KEY_PASSWORD')
+android {
+    namespace 'ru.personalpro24.antizvonok'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'ru.personalpro24.antizvonok'
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        if (keyFile && keyPass && aliasName && aliasPass) {
+            release {
+                storeFile file(keyFile)
+                storePassword keyPass
+                keyAlias aliasName
+                keyPassword aliasPass
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (signingConfigs.findByName('release') != null) signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+tasks.configureEach {
+    if (name == 'packageRelease') doFirst {
+        if (!keyFile || !keyPass || !aliasName || !aliasPass || !file(keyFile).isFile())
+            throw new GradleException('Release needs permanent signing key. Run Build-Local.ps1.')
+    }
+}
