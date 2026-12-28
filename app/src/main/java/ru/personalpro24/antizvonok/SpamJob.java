@@ -11,12 +11,14 @@ public final class SpamJob extends JobService {
     private static final Object STATE=new Object();
     private volatile Thread worker;
     static void schedule(Context c){
+        try{
         JobScheduler js=c.getSystemService(JobScheduler.class);
         if(js==null)return;
         if(!Store.p(c).getBoolean("feedAuto",false)||Store.p(c).getString("feedUrl","").isEmpty()){js.cancel(ID);return;}
         if(js.getPendingJob(ID)!=null)return;
         int result=js.schedule(new JobInfo.Builder(ID,new ComponentName(c,SpamJob.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(24L*60*60*1000).setPersisted(true).build());
         if(result!=JobScheduler.RESULT_SUCCESS)Store.p(c).edit().putString("feedError","Android не запланировал обновление").apply();
+        }catch(RuntimeException e){android.util.Log.w("AntiZvonokSpam","Schedule failed",e);}
     }
     static URL url(String s)throws Exception{
         URL u=new URL(s);

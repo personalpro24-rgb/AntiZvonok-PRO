@@ -52,7 +52,7 @@ public final class ScreeningService extends CallScreeningService {
         try{
             respondToCall(d,new CallResponse.Builder().setDisallowCall(block).setRejectCall(block)
                 .setSkipCallLog(false).setSkipNotification(block).build());
-            WORKERS.execute(()->{Store.diagnostic(this,outcome);if(block){Store.log(this,number,reason);notifyBlocked(number,reason);ProtectionWidget.refresh(this);}if(CallerLookup.available()&&Store.p(this).getBoolean("callerLookup",false)&&Rules.validNumber(number)&&contact(this,"+"+number)==Rules.Contact.NO)CallerLookup.request(this,number,label->notifyCaller(number,label));});
+            WORKERS.execute(()->{Store.diagnostic(this,outcome);if(block){Store.log(this,number,reason);notifyBlocked(number,reason);ProtectionWidget.refresh(this);}if(!block&&Store.p(this).getBoolean("enabled",true)&&Store.p(this).getBoolean("allowedLog",true)&&Rules.validNumber(number)&&contact(this,"+"+number)==Rules.Contact.NO)Store.logAllowed(this,number,outcome);if(CallerLookup.available()&&Store.p(this).getBoolean("callerLookup",false)&&Rules.validNumber(number)&&contact(this,"+"+number)==Rules.Contact.NO)CallerLookup.request(this,number,label->notifyCaller(number,label));});
         }catch(Exception ignored){WORKERS.execute(()->Store.diagnostic(this,"Ошибка ответа Android: результат неизвестен"));}
     }
     private void notifyCaller(String number,String label){

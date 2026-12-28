@@ -27,6 +27,19 @@ final class Store {
             p(c).edit().putString("history",arr.toString()).putLong("total",p(c).getLong("total",0)+1).apply();
         }catch(Exception ignored){}
     }
+    static synchronized JSONArray allowedHistory(Context c){
+        try{return new JSONArray(p(c).getString("allowedHistory","[]"));}catch(Exception e){return new JSONArray();}
+    }
+    static synchronized void logAllowed(Context c,String number,String reason){
+        if(!p(c).getBoolean("allowedLog",true)||!Rules.validNumber(number))return;
+        try{
+            JSONArray old=allowedHistory(c),entries=new JSONArray();
+            JSONObject event=new JSONObject();event.put("time",System.currentTimeMillis());event.put("number",number);event.put("reason",reason);entries.put(event);
+            for(int i=0;i<Math.min(99,old.length());i++)entries.put(old.get(i));
+            p(c).edit().putString("allowedHistory",entries.toString()).apply();
+        }catch(Exception ignored){}
+    }
+    static synchronized void clearAllowed(Context c){p(c).edit().remove("allowedHistory").apply();}
     static long[] historyTimes(Context c){
         JSONArray h=history(c);long[] times=new long[h.length()];
         for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);times[i]=o==null?0:o.optLong("time");}
@@ -39,11 +52,11 @@ final class Store {
     static synchronized void diagnostic(Context c,String status){
         p(c).edit().putLong("lastScreened",System.currentTimeMillis()).putString("lastOutcome",status).apply();
     }
-    static final String[] BOOL={"enabled","unknown","contactsFirst","spam","prefix","scheduled","hidden","foreign","notifications","autoUpdate","light","repeat","summaryNotifications"};
+    static final String[] BOOL={"enabled","unknown","contactsFirst","spam","prefix","scheduled","hidden","foreign","notifications","autoUpdate","light","repeat","summaryNotifications","allowedLog"};
     static final String[] LIST={"white","black","prefixes","spamNumbers"};
     static JSONObject backup(Context c)throws JSONException {
         JSONObject o=new JSONObject();o.put("format",1);SharedPreferences p=p(c);
-        for(String k:BOOL)o.put(k,p.getBoolean(k,Arrays.asList("enabled","contactsFirst","spam","prefix","autoUpdate").contains(k)));
+        for(String k:BOOL)o.put(k,p.getBoolean(k,Arrays.asList("enabled","contactsFirst","spam","prefix","autoUpdate","allowedLog").contains(k)));
         o.put("start",p.getInt("start",1320));o.put("end",p.getInt("end",420));
         for(String k:LIST)o.put(k,new JSONArray(new TreeSet<>(list(c,k))));
         return o;
@@ -55,6 +68,7 @@ final class Store {
         for(String k:new String[]{"start","end"}){int n=o.getInt(k);if(n<0||n>=1440)throw new JSONException("Некорректное время");e.putInt(k,n);}
         for(String k:LIST){JSONArray a=o.getJSONArray(k);if(a.length()>NumberFile.LIMIT)throw new JSONException("Слишком большой список");Set<String> v=new HashSet<>();for(int i=0;i<a.length();i++){String n=a.getString(i);if(!n.matches("[0-9]+")||!(k.equals("prefixes")?Rules.validPrefix(n):Rules.validNumber(n)))throw new JSONException("Некорректный номер");v.add(n);}e.putStringSet(k,v);}
         e.apply();
+        if(!p(c).getBoolean("allowedLog",true))clearAllowed(c);
     }
     static synchronized void clear(Context c){p(c).edit().remove("history").remove("total").apply();}
 }

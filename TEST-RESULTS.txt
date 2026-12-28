@@ -1,6 +1,5 @@
-AntiZvonok PRO 3.0 — source checks
-PASS: 68 deterministic checks of rules, number file handling and calendar statistics (Java 21 compiler, Java 17 source and target).
-PASS: Java 17 syntax parsing of 12 Java files, including tests.
-PASS: XML parsing of 7 manifest/resource files.
-NOT RUN: full Gradle Android build, on-device UI, widget and real calls, publication.
-No new provider or community reporting backend is configured; personal spam marks remain local.
+AntiZvonok PRO 3.2 — source checks
+PASS: 85 deterministic checks of rules, number file handling, calendar statistics and update version / schedule policy (Java 21 compiler, Java 17 source and target).
+PASS: Java syntax parser and XML parser; manifest checks for network state, boot permission and non-exported restore receiver.
+NOT RUN: full Gradle Android compilation, signed APK, on-device UI or real calls, background installation and publication.
+No external caller-ID API or community reporting backend is configured. Personal spam reports and checked-call history remain local.

@@ -23,10 +23,17 @@ public final class MainActivity extends Activity {
     private int BG,CARD,MINT,TEXT,MUTED,SECONDARY;
     private String historyQuery="",listQuery="",ioList="spamNumbers"; private boolean feedBusy=false;
     private ScrollView currentScroll; private LinearLayout body; private String tab="Защита"; private String listTab="black";
-    private boolean updateBusy=false, autoChecked=false;
-    @Override public void onCreate(Bundle b){if(Store.p(this).getBoolean("light",false))setTheme(R.style.LightTheme);super.onCreate(b);Updater.cleanupInstalled(this);if(!Store.p(this).getBoolean("callerMigration30",false)){Store.p(this).edit().remove("callerEndpoint").putBoolean("callerLookup",false).putBoolean("callerMigration30",true).apply();getSharedPreferences("caller_cache",0).edit().clear().apply();}SpamJob.schedule(this);try{UpdateJob.schedule(this);}catch(RuntimeException e){android.util.Log.e("AntiZvonokUpdate","Schedule failed",e);}if(b!=null){tab=b.getString("tab","Защита");listTab=b.getString("listTab","black");autoChecked=b.getBoolean("autoChecked");}render();}
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("tab",tab);b.putString("listTab",listTab);b.putBoolean("autoChecked",autoChecked);}
-    @Override public void onResume(){super.onResume();try{UpdateJob.schedule(this);}catch(RuntimeException e){android.util.Log.e("AntiZvonokUpdate","Schedule failed",e);}render();if(getIntent().getBooleanExtra("installReadyUpdate",false)){getIntent().removeExtra("installReadyUpdate");installUpdate();return;}if(!autoChecked && Store.p(this).getBoolean("autoUpdate",true)){autoChecked=true;checkUpdate(false);}}
+    private boolean updateBusy=false;
+    private final SharedPreferences.OnSharedPreferenceChangeListener updatesListener=(prefs,key)->{
+        if("updateStatus".equals(key)&&!updateBusy)new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{if(!isFinishing()&&!isDestroyed()&&("Настройки".equals(tab)||"Защита".equals(tab)))render();});
+    };
+    @Override public void onCreate(Bundle b){if(Store.p(this).getBoolean("light",false))setTheme(R.style.LightTheme);super.onCreate(b);Updater.cleanupInstalled(this);if(!Store.p(this).getBoolean("callerMigration30",false)){Store.p(this).edit().remove("callerEndpoint").putBoolean("callerLookup",false).putBoolean("callerMigration30",true).apply();getSharedPreferences("caller_cache",0).edit().clear().apply();}SpamJob.schedule(this);if(b!=null){tab=b.getString("tab","Защита");listTab=b.getString("listTab","black");}handleUpdateIntent(getIntent());render();}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("tab",tab);b.putString("listTab",listTab);}
+    @Override protected void onStart(){super.onStart();Store.p(this).registerOnSharedPreferenceChangeListener(updatesListener);}
+    @Override protected void onStop(){Store.p(this).unregisterOnSharedPreferenceChangeListener(updatesListener);super.onStop();}
+    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleUpdateIntent(i);render();}
+    private void handleUpdateIntent(Intent i){if(i!=null&&(i.getBooleanExtra("showUpdates",false)||i.getBooleanExtra("installReadyUpdate",false))){i.removeExtra("showUpdates");i.removeExtra("installReadyUpdate");tab="Защита";currentScroll=null;}}
+    @Override public void onResume(){super.onResume();UpdateJob.schedule(this);UpdateJob.notifyReady(this);render();}
     int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
     GradientDrawable rounded(int c,int radius){GradientDrawable b=new GradientDrawable();b.setColor(c);b.setCornerRadius(dp(radius));return b;}
     LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
@@ -42,7 +49,7 @@ public final class MainActivity extends Activity {
     void toggle(LinearLayout p,String label,String desc,String key,boolean def){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout wording=vertical();add(wording,title(label,16));if(!desc.isEmpty())add(wording,text(desc,13,MUTED));
-        row.addView(wording,new LinearLayout.LayoutParams(0,-2,1));Switch sw=new Switch(this);sw.setContentDescription(label);sw.setChecked(Store.p(this).getBoolean(key,def));sw.setOnCheckedChangeListener((b,on)->{Store.p(this).edit().putBoolean(key,on).apply();if((key.equals("notifications")||key.equals("callerLookup"))&&on&&android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},13);if(key.equals("feedAuto"))SpamJob.schedule(this);if(key.equals("light"))recreate();else if(key.equals("enabled")||key.equals("scheduled")||key.equals("notifications"))render();});row.addView(sw);add(p,row);gap(p,14);
+        row.addView(wording,new LinearLayout.LayoutParams(0,-2,1));Switch sw=new Switch(this);sw.setContentDescription(label);sw.setChecked(Store.p(this).getBoolean(key,def));sw.setOnCheckedChangeListener((b,on)->{Store.p(this).edit().putBoolean(key,on).apply();if((key.equals("notifications")||key.equals("callerLookup"))&&on&&android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},13);if(key.equals("allowedLog")&&!on)Store.clearAllowed(this);if(key.equals("feedAuto"))SpamJob.schedule(this);if(key.equals("autoUpdate")){if(on)Store.p(this).edit().remove("updateAttemptAt").apply();else if(!Updater.ready(this))Store.p(this).edit().putString("updateStatus","Автоматическая проверка выключена").apply();UpdateJob.schedule(this);if(on&&android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},13);render();}if(key.equals("light"))recreate();else if(key.equals("enabled")||key.equals("scheduled")||key.equals("notifications"))render();});row.addView(sw);add(p,row);gap(p,14);
     }
     boolean role(){RoleManager r=getSystemService(RoleManager.class);return r!=null&&r.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)&&r.isRoleHeld(RoleManager.ROLE_CALL_SCREENING);}
     boolean contacts(){return checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED;}
@@ -70,6 +77,7 @@ public final class MainActivity extends Activity {
         add(root,nav);scroll.post(()->scroll.scrollTo(0,previousScroll));ProtectionWidget.refresh(this);
     }
     void home(){
+        if(Updater.ready(this)){LinearLayout update=card();add(update,title("Обновление готово",19));add(update,text("Версия "+Store.p(this).getString("readyVersion",""),14,MUTED));button(update,"Установить обновление",true,this::installUpdate);}
         Rules.Config c=Store.config(this);LinearLayout status=card();Calendar now=Calendar.getInstance();boolean active=role()&&c.enabled&&!c.paused&&(!c.scheduled||Rules.inWindow(now.get(Calendar.HOUR_OF_DAY)*60+now.get(Calendar.MINUTE),c.start,c.end));
         TextView s=title(active?"●  Защита включена":c.paused?"Защита на паузе":"○  Защита не активна",20);s.setTextColor(active?MINT:0xffffb778);add(status,s);gap(status,8);
         add(status,text(!role()?"Выбери приложение для фильтрации вызовов в Android.":c.paused?"Пауза до "+new SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date(Store.p(this).getLong("pauseUntil",0))):active?"Фильтр готов к входящим звонкам.":"Фильтрация отключена или вне расписания.",14,MUTED));gap(status,12);
@@ -82,7 +90,7 @@ public final class MainActivity extends Activity {
         heading("Правила");LinearLayout rules=card();
         toggle(rules,"Только контакты","Отклонять номера, которых нет в контактах","unknown",false);
         toggle(rules,"Разрешать контакты","Кроме номеров в чёрном списке","contactsFirst",true);
-        toggle(rules,"База спама",Store.list(this,"spamNumbers").size()+" личных номеров"+(Store.list(this,"remoteSpam").isEmpty()?"":" • "+Store.list(this,"remoteSpam").size()+" из общей базы"),"spam",true);
+        toggle(rules,"Личная база спама",Store.list(this,"spamNumbers").size()+" личных номеров"+(Store.list(this,"remoteSpam").isEmpty()?"":" • "+Store.list(this,"remoteSpam").size()+" из общей базы"),"spam",true);
         toggle(rules,"Блокировка по префиксам","По начальным цифрам номера","prefix",true);
         toggle(rules,"Номера вне +7","Только явный международный префикс; зона +7 включает РФ и Казахстан","foreign",false);
         toggle(rules,"Номер не передан","Только если Android передаст такой вызов","hidden",false);
@@ -110,7 +118,7 @@ public final class MainActivity extends Activity {
         AlertDialog d=new AlertDialog.Builder(this).setTitle(key.equals("prefixes")?"Добавить префикс":"Добавить номер").setView(ed).setPositiveButton("Сохранить",null).setNegativeButton("Отмена",null).create();d.setOnShowListener(x->d.getButton(-1).setOnClickListener(v->{String raw=ed.getText().toString().trim();String n=key.equals("prefixes")?Rules.normalizePrefix(raw):Rules.normalize(raw);if(!raw.matches("[+0-9() .-]+")||!(key.equals("prefixes")?Rules.validPrefix(n):Rules.validNumber(n))){ed.setError("Проверь номер");return;}Set<String>a=Store.list(this,key);if(a.size()>=50000&&!a.contains(n)){ed.setError("Лимит 50 000");return;}a.add(n);Store.set(this,key,a);d.dismiss();render();}));d.show();
     }
     void history(){
-        JSONArray h=Store.history(this);heading("Заблокированные звонки");
+        JSONArray h=Store.history(this);if(Store.p(this).getBoolean("allowedLog",true)&&Store.allowedHistory(this).length()>0)button(body,"Проверенные незнакомые номера",true,this::allowedCalls);heading("Заблокированные звонки");
         if(h.length()>0)button(body,"Статистика",false,this::statisticsDialog);
         button(body,historyQuery.isEmpty()?"Поиск по номеру или причине":"Поиск: "+historyQuery,false,()->search(true));
         Map<String,ArrayList<JSONObject>> groups=new LinkedHashMap<>();
@@ -130,6 +138,19 @@ public final class MainActivity extends Activity {
         }
         if(shown==0)add(body,text(h.length()==0?"Пока нет записей":"Ничего не найдено",15,MUTED));
         if(h.length()>0)button(body,"Очистить историю и счётчик",false,()->confirm("Удалить историю?",()->{Store.clear(this);render();}));
+    }
+    void allowedCalls(){
+        JSONArray log=Store.allowedHistory(this);
+        Map<String,JSONObject> unique=new LinkedHashMap<>();
+        for(int i=0;i<log.length();i++){JSONObject o=log.optJSONObject(i);if(o!=null&&Rules.validNumber(o.optString("number")))unique.putIfAbsent(o.optString("number"),o);}
+        if(unique.isEmpty()){toast("Пока нет проверенных незнакомых номеров");return;}
+        String[] numbers=unique.keySet().toArray(new String[0]);String[] items=new String[numbers.length];
+        for(int i=0;i<numbers.length;i++)items[i]="+"+numbers[i]+" • "+dateLabel(unique.get(numbers[i]).optLong("time"));
+        new AlertDialog.Builder(this).setTitle("Проверенные незнакомые номера").setItems(items,(d,i)->{
+            String n=numbers[i];
+            new AlertDialog.Builder(this).setTitle("+"+n+" — "+unique.get(n).optString("reason"))
+                .setItems(new String[]{"Отметить спамом","В чёрный список","В белый список"},(dialog,choice)->{if(choice==0)markSpam(n);else quickList(choice==1?"black":"white",n);}).setNegativeButton("Закрыть",null).show();
+        }).setNeutralButton("Очистить",(d,w)->confirm("Очистить проверенные незнакомые номера?",()->{Store.clearAllowed(this);render();})).setNegativeButton("Закрыть",null).show();
     }
     void markSpam(String number){
         if(!Rules.validNumber(number))return;
@@ -162,15 +183,17 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);TextView content=text(message,15,TEXT);scroll.addView(content);panel.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(320),getResources().getDisplayMetrics().heightPixels/2)));gap(panel,12);button(panel,"Закрыть",true,d::dismiss);d.setContentView(panel);d.show();if(d.getWindow()!=null){d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);d.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.9),-2);}
     }
     void settings(){
-        LinearLayout general=card();add(general,title("Приложение",19));toggle(general,"Светлая тема","","light",false);toggle(general,"Уведомления о блокировках","Без номера на экране блокировки","notifications",false);if(Store.p(this).getBoolean("notifications",false))toggle(general,"Сводка вместо отдельных уведомлений","Одно обновляемое уведомление с количеством блокировок за сегодня","summaryNotifications",false);
-        add(general,text("Фильтр: "+(role()?"назначен":"не назначен")+" • Контакты: "+(contacts()?"разрешены":"нет доступа"),13,MUTED));gap(general,8);button(general,"Диагностика защиты",false,this::diagnostics);button(general,"Проверить номер",false,this::testNumber);
+        LinearLayout general=card();add(general,title("Приложение",19));toggle(general,"Светлая тема","","light",false);toggle(general,"Журнал незнакомых номеров","До 100 разрешённых проверенных звонков, только на телефоне","allowedLog",true);toggle(general,"Уведомления о блокировках","Без номера на экране блокировки","notifications",false);if(Store.p(this).getBoolean("notifications",false))toggle(general,"Сводка вместо отдельных уведомлений","Одно обновляемое уведомление с количеством блокировок за сегодня","summaryNotifications",false);
+        add(general,text("Фильтр: "+(role()?"назначен":"не назначен")+" • Контакты: "+(contacts()?"разрешены":"нет доступа"),13,MUTED));gap(general,8);button(general,"Диагностика защиты",false,this::diagnostics);if(!role())button(general,"Активировать защиту",true,this::requestRole);if(!contacts())button(general,"Разрешить контакты",true,()->requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},11));button(general,"Проверить номер",false,this::testNumber);
         button(general,"Сохранить резервную копию",false,()->createFile(15,"application/json","AntiZvonok-backup.json"));
         button(general,"Восстановить списки и настройки",false,()->openFile(16));
         if(CallerLookup.available()){LinearLayout lookup=card();add(lookup,title("Онлайн-определитель",19));toggle(lookup,"Определять звонящего","Проверять незнакомые номера через интернет. Не влияет на блокировку.","callerLookup",false);}
         LinearLayout c=card();add(c,title("Расписание",19));gap(c,12);toggle(c,"По расписанию","Все правила активны только в указанное время","scheduled",false);
         Rules.Config cfg=Store.config(this);button(c,"Начало: "+clock(cfg.start),false,()->pickTime("start",cfg.start));button(c,"Конец: "+clock(cfg.end),false,()->pickTime("end",cfg.end));add(c,text("Одинаковые начало и конец: круглосуточно.",13,MUTED));
-        LinearLayout u=card();add(u,title("Обновления",19));add(u,text("Версия "+installedVersion(),14,MUTED));TextView developer=text("Разработчик: AlexProApps",14,MINT);developer.setPadding(0,dp(8),0,dp(8));developer.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/AlexProApps")));}catch(ActivityNotFoundException e){Toast.makeText(this,"Не удалось открыть ссылку",Toast.LENGTH_SHORT).show();}});add(u,developer);gap(u,10);toggle(u,"Автоматические обновления","Проверка и скачивание в фоне. Android может запросить подтверждение установки.","autoUpdate",true);add(u,text("Последняя проверка: "+dateLabel(Store.p(this).getLong("updateCheckedAt",0)),13,MUTED));add(u,text(Store.p(this).getString("updateStatus","Проверка ещё не выполнена"),13,MUTED));gap(u,8);button(u,updateBusy?"Проверка или загрузка…":"Проверить обновления",true,()->checkUpdate(true));if(Updater.apk(this).isFile()){button(u,"Установить скачанное обновление",false,this::installUpdate);button(u,"Удалить скачанный APK",false,()->{if(!updateBusy){Updater.apk(this).delete();render();}});}
-        LinearLayout privacy=card();add(privacy,title("Конфиденциальность",19));add(privacy,text("Номера, списки и история хранятся на телефоне. Интернет используется для обновлений. История содержит последние 500 заблокированных звонков. Личные отметки спама не отправляются в интернет."+(CallerLookup.available()?" При включении онлайн-определителя незнакомые номера отправляются сервису определения.":""),14,MUTED));
+        LinearLayout u=card();add(u,title("Обновления",19));add(u,text("Версия "+installedVersion(),14,MUTED));TextView developer=text("Разработчик: AlexProApps",14,MINT);developer.setPadding(0,dp(8),0,dp(8));developer.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/AlexProApps")));}catch(ActivityNotFoundException e){Toast.makeText(this,"Не удалось открыть ссылку",Toast.LENGTH_SHORT).show();}});add(u,developer);gap(u,10);toggle(u,"Автоматические обновления","Проверка и скачивание в фоне. Android может запросить подтверждение установки.","autoUpdate",true);add(u,text("Последняя проверка: "+dateLabel(Store.p(this).getLong("updateCheckedAt",0)),13,MUTED));add(u,text(Store.p(this).getString("updateStatus","Проверка ещё не выполнена"),13,MUTED));gap(u,8);button(u,updateBusy?"Проверка или загрузка…":"Проверить обновления",true,()->checkUpdate(true));if(Updater.ready(this)){button(u,"Установить скачанное обновление",true,this::installUpdate);button(u,"Удалить скачанный APK",false,()->{if(!updateBusy)confirm("Удалить скачанное обновление?",()->{updateBusy=true;new Thread(()->{Updater.clearReady(this);Store.p(this).edit().putString("updateStatus","Скачанное обновление удалено").apply();runOnUiThread(()->{updateBusy=false;if(!isFinishing()&&!isDestroyed())render();});}).start();});});}
+        if(Store.p(this).getBoolean("autoUpdate",true)&&android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)button(u,"Разрешить уведомления об обновлениях",false,()->requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},13));
+
+        LinearLayout privacy=card();add(privacy,title("Конфиденциальность",19));add(privacy,text("Номера, списки и история хранятся на телефоне. Интернет используется для обновлений. История содержит до 100 разрешённых проверенных незнакомых вызовов (можно отключить) и последние 500 заблокированных звонков. Личные отметки спама не отправляются в интернет."+(CallerLookup.available()?" При включении онлайн-определителя незнакомые номера отправляются сервису определения.":""),14,MUTED));
         gap(privacy,8);button(privacy,"Системная роль фильтра",false,this::requestRole);
     }
     String installedVersion(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "неизвестна";}}
@@ -185,7 +208,7 @@ public final class MainActivity extends Activity {
     void diagnostics(){
         long time=Store.p(this).getLong("lastScreened",0);String last=time==0?"Пока нет данных":dateLabel(time)+" — "+Store.p(this).getString("lastOutcome","");
         Rules.Config c=Store.config(this);
-        showInfo("Диагностика","Роль фильтра: "+(role()?"выдана":"не выдана")+"\nКонтакты: "+(contacts()?"разрешены":"нет доступа")+"\nЗащита: "+(c.enabled?"включена":"выключена")+(c.paused?" (пауза)":"")+"\nЛокальная база: "+c.spamNumbers.size()+"\nЗагруженная база: "+c.remoteSpam.size()+"\nПоследняя обработка: "+last+"\nУведомления: "+(android.os.Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED?"разрешены":"нет доступа")+(CallerLookup.available()?"\nОнлайн-определитель: "+(Store.p(this).getBoolean("callerLookup",false)?"включен":"выключен"):"")+"\nПроверка реального входящего звонка выполняется отдельно.");
+        showInfo("Диагностика","Роль фильтра: "+(role()?"выдана":"не выдана")+"\nКонтакты: "+(contacts()?"разрешены":"нет доступа")+"\nЗащита: "+(c.enabled?"включена":"выключена")+(c.paused?" (пауза)":"")+"\nЛокальная база: "+c.spamNumbers.size()+(c.remoteSpam.isEmpty()?"":"\nЗагруженная база: "+c.remoteSpam.size())+"\nПоследняя обработка: "+last+"\nУведомления: "+(android.os.Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED?"разрешены":"нет доступа")+(CallerLookup.available()?"\nОнлайн-определитель: "+(Store.p(this).getBoolean("callerLookup",false)?"включен":"выключен"):"")+"\nАвтообновления: "+(Store.p(this).getBoolean("autoUpdate",true)?"включены":"выключены")+"\nПоследняя проверка обновлений: "+dateLabel(Store.p(this).getLong("updateCheckedAt",0))+"\n"+Store.p(this).getString("updateStatus","Проверка ещё не выполнена")+"\nПроверка реального входящего звонка выполняется отдельно.");
     }
     void testNumber(){
         EditText e=new EditText(this);e.setSingleLine();e.setInputType(android.text.InputType.TYPE_CLASS_PHONE);e.setHint("+7 …");
@@ -198,7 +221,7 @@ public final class MainActivity extends Activity {
                 Rules.Config c=Store.config(this);
                 Calendar now=Calendar.getInstance();Rules.Contact ct=ScreeningService.contact(this,raw);
                 Rules.Decision decision=Rules.evaluate(c,number,ct,now.get(Calendar.HOUR_OF_DAY)*60+now.get(Calendar.MINUTE),raw.startsWith("+")||raw.startsWith("00"));
-                String message="+"+number+"\n"+(decision.blocked?"Будет заблокирован: ":"Будет разрешён: ")+decision.reason+"\n\nКонтакты: "+(ct==Rules.Contact.YES?"найден":ct==Rules.Contact.NO?"не найден":"недоступны")+"\nБелый список: "+(c.white.contains(number)?"найден":"нет")+"\nЧёрный список: "+(c.black.contains(number)?"найден":"нет")+"\nЛокальная база: "+(c.spamNumbers.contains(number)?"найден":"не найден")+"\nОбновляемая база: "+(c.remoteSpam.contains(number)?"найден":"не найден");
+                String message="+"+number+"\n"+(decision.blocked?"Будет заблокирован: ":"Будет разрешён: ")+decision.reason+"\n\nКонтакты: "+(ct==Rules.Contact.YES?"найден":ct==Rules.Contact.NO?"не найден":"недоступны")+"\nБелый список: "+(c.white.contains(number)?"найден":"нет")+"\nЧёрный список: "+(c.black.contains(number)?"найден":"нет")+"\nЛокальная база: "+(c.spamNumbers.contains(number)?"найден":"не найден")+(c.remoteSpam.isEmpty()?"":"\nОбновляемая база: "+(c.remoteSpam.contains(number)?"найден":"не найден"));
                 runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Результат проверки").setMessage(message+(!role()?"\n\nВнимание: роль фильтра не назначена. Реальные звонки не блокируются.":"")).setPositiveButton("Закрыть",null).setNeutralButton("Отметить спамом",(dialog,which)->markSpam(number)).show();});
             }).start();
         }));d.show();
@@ -235,17 +258,25 @@ public final class MainActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->toast("Ошибка файла: "+e.getMessage()));}}).start();
     }
     void checkUpdate(boolean manual){
-        if(updateBusy){if(manual)toast("Проверка уже выполняется");return;}updateBusy=true;
-        new Thread(()->{try{Updater.Release r=Updater.check(this);runOnUiThread(()->{updateBusy=false;if(isFinishing()||isDestroyed())return;Store.p(this).edit().putLong("updateCheckedAt",System.currentTimeMillis()).putString("updateStatus",r==null?"Установлена последняя версия":"Доступна версия "+r.version).apply();render();if(r==null){if(manual)toast("Установлена последняя версия");}else if(!manual){return;}else new AlertDialog.Builder(this).setTitle("Доступна версия "+r.version).setMessage("Скачать и проверить подпись APK?").setPositiveButton("Скачать",(d,w)->download(r)).setNegativeButton("Позже",null).show();});}catch(Exception e){runOnUiThread(()->{updateBusy=false;if(isFinishing()||isDestroyed())return;Store.p(this).edit().putLong("updateCheckedAt",System.currentTimeMillis()).putString("updateStatus","Ошибка проверки: "+e.getMessage()).apply();render();if(manual)toast("Не удалось проверить релиз: "+e.getMessage());});}}).start();
-    }
-    void download(Updater.Release r){
-        if(updateBusy)return;updateBusy=true;ProgressDialog d=new ProgressDialog(this);d.setMessage("Скачивание и проверка подписи…");d.setCancelable(false);d.show();
-        new Thread(()->{try{Updater.download(this,r);runOnUiThread(()->{updateBusy=false;d.dismiss();if(isFinishing()||isDestroyed())return;render();installUpdate();});}catch(Exception e){runOnUiThread(()->{updateBusy=false;d.dismiss();if(isFinishing()||isDestroyed())return;Store.p(this).edit().putString("updateStatus","Ошибка скачивания: "+e.getMessage()).apply();render();toast("Ошибка обновления: "+e.getMessage());});}}).start();
+        if(updateBusy){toast("Проверка уже выполняется");return;}
+        updateBusy=true;render();
+        new Thread(()->{try{
+            Updater.Release r=Updater.prepare(this,false);
+            runOnUiThread(()->{updateBusy=false;if(isFinishing()||isDestroyed())return;render();toast(r==null?"Установлена последняя опубликованная версия или новее":"Обновление готово к установке");});
+        }catch(Exception e){runOnUiThread(()->{updateBusy=false;if(isFinishing()||isDestroyed())return;render();toast("Не удалось проверить обновление. Попробуйте позже.");});}},"AntiZvonok-manual-update").start();
     }
     void installUpdate(){
-        if(!Updater.apk(this).isFile()){toast("Сначала скачай обновление");return;}
-        try{Updater.verify(this,Updater.apk(this));if(!getPackageManager().canRequestPackageInstalls()){startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));toast("Разреши установку и нажми кнопку ещё раз");return;}
-        Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(Uri.parse("content://"+getPackageName()+".updates/update.apk"),"application/vnd.android.package-archive");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);
-        }catch(Exception e){toast("Установка невозможна: "+e.getMessage());}
+        if(updateBusy||!Updater.ready(this)){toast("Сначала скачайте обновление");return;}
+        updateBusy=true;
+        new Thread(()->{
+            try{Updater.verify(this,Updater.apk(this));
+                runOnUiThread(()->{updateBusy=false;if(isFinishing()||isDestroyed())return;
+                    try{
+                        if(!getPackageManager().canRequestPackageInstalls()){startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));toast("Разрешите установку и нажмите кнопку ещё раз");return;}
+                        Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(Uri.parse("content://"+getPackageName()+".updates/update.apk"),"application/vnd.android.package-archive");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);
+                    }catch(Exception e){toast("Не удалось открыть установщик Android");}
+                });
+            }catch(Exception e){runOnUiThread(()->{updateBusy=false;if(!isFinishing()&&!isDestroyed()){toast("APK не прошёл проверку. Скачайте обновление повторно.");render();}});}
+        },"AntiZvonok-verify").start();
     }
 }

@@ -59,6 +59,13 @@ public class RulesTest {
         int[] daily=CallStats.counts(new long[]{days[0]-1,days[0],days[1]-1,days[1],days[2],now.getTimeInMillis(),now.getTimeInMillis()+1,days[3]},days,now.getTimeInMillis());
         eq(2,daily[0]);eq(1,daily[1]);eq(2,daily[2]);
         eq(30,CallStats.counts(new long[0],CallStats.dayStarts(now,30),now.getTimeInMillis()).length);
+        eq(true,UpdatePolicy.due(100,0));eq(false,UpdatePolicy.due(100,99));eq(true,UpdatePolicy.due(100,101));
+        eq(true,UpdatePolicy.due(UpdatePolicy.INTERVAL+100,100));eq(false,UpdatePolicy.due(UpdatePolicy.INTERVAL+99,100));
+        eq(12L,UpdatePolicy.buildCode("build-12"));eq(-1L,UpdatePolicy.buildCode("3.2"));
+        eq(0,UpdatePolicy.compare("3.2","3.2.0"));eq(1,UpdatePolicy.compare("3.10","3.2"));eq(-1,UpdatePolicy.compare("3.1.1","3.2"));
+        eq(true,UpdatePolicy.matches(12,"name",12,"3.2"));eq(false,UpdatePolicy.matches(12,"name",11,"3.1.1"));
+        eq(true,UpdatePolicy.matches(-1,"3.2",12,"3.2.0"));eq(false,UpdatePolicy.matches(-1,"3.2",13,"3.3"));
+        for(String bad:new String[]{"build-0","build-no","build-99999999999999999999999"}){try{UpdatePolicy.buildCode(bad);throw new AssertionError("Invalid build tag");}catch(java.io.IOException expected){count++;}}
         System.out.println("PASS: "+count+" rule and file checks");
         if(args.length>0){java.nio.file.Path report=java.nio.file.Path.of(args[0]);java.nio.file.Files.createDirectories(report.getParent());java.nio.file.Files.writeString(report,"<testsuite name=\"RulesTest\" tests=\""+count+"\" failures=\"0\" errors=\"0\" skipped=\"0\"></testsuite>");}
     }
