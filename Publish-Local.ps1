@@ -2,7 +2,7 @@
 Set-Location $PSScriptRoot
 if ((Read-Host 'Only after installing and testing the APK, type YES to publish') -cne 'YES') { throw 'Cancelled' }
 $repo='personalpro24-rgb/AntiZvonok-PRO'
-$tag='v2.1'
+$tag='v2.2'
 if(!(Get-Command gh -ErrorAction SilentlyContinue)){throw 'Install GitHub CLI (gh) on the PC, or publish through GitHub PRO Desktop.'}
 $account=(& gh api user --jq '.login')
 if($LASTEXITCODE -ne 0 -or $account -ne 'personalpro24-rgb'){throw 'Sign into GitHub CLI as personalpro24-rgb first (gh auth login).'}
@@ -26,8 +26,8 @@ if($LASTEXITCODE -ne 0){throw 'Git authentication failed'}
 & git add --all
 if($LASTEXITCODE -ne 0){throw 'git add failed'}
 & git diff --cached --quiet
-if($LASTEXITCODE -eq 1){& git commit -m 'AntiZvonok PRO 2.1';if($LASTEXITCODE -ne 0){throw 'Commit failed'}}
+if($LASTEXITCODE -eq 1){& git commit -m 'AntiZvonok PRO 2.2';if($LASTEXITCODE -ne 0){throw 'Commit failed'}}
 & git push -u origin HEAD:main
 if($LASTEXITCODE -ne 0){throw 'Push refused. Existing remote history must be merged manually, never force push.'}
-& gh release create $tag 'dist/AntiZvonok-PRO.apk' --repo $repo --target main --title 'АнтиЗвонок PRO 2.1' --notes 'Local Windows build. No GitHub Actions.'
+& gh release create $tag 'dist/AntiZvonok-PRO.apk' --repo $repo --target main --title 'АнтиЗвонок PRO 2.2' --notes 'Local Windows build. No GitHub Actions.'
 if($LASTEXITCODE -ne 0){throw 'Release creation failed'}
