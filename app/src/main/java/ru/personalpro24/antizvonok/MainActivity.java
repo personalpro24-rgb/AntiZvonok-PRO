@@ -86,6 +86,7 @@ public final class MainActivity extends Activity {
         toggle(rules,"Блокировка по префиксам","По начальным цифрам номера","prefix",true);
         toggle(rules,"Номера вне +7","Только явный международный префикс; зона +7 включает РФ и Казахстан","foreign",false);
         toggle(rules,"Номер не передан","Только если Android передаст такой вызов","hidden",false);
+        toggle(rules,"Повторные нежелательные звонки","Блокировать неизвестный номер после двух блокировок за последние 24 часа","repeat",false);
         button(rules,"Проверить номер",false,this::testNumber);
         button(rules,"Скрытые номера — системная настройка",false,()->new AlertDialog.Builder(this).setTitle("Скрытые номера").setMessage("Android обычно не передаёт скрытые вызовы стороннему фильтру. На Samsung открой Телефон → ⋮ → Настройки → Блокировка номеров → Блокировать вызовы с неизвестных/скрытых номеров (название зависит от версии One UI).").setPositiveButton("Открыть Телефон",(d,w)->{try{startActivity(new Intent(Intent.ACTION_DIAL));}catch(Exception e){toast("Открой приложение Телефон");}}).setNegativeButton("Закрыть",null).show());
     }
@@ -158,9 +159,7 @@ public final class MainActivity extends Activity {
     void diagnostics(){
         long time=Store.p(this).getLong("lastScreened",0);String last=time==0?"Пока нет данных":dateLabel(time)+" — "+Store.p(this).getString("lastOutcome","");
         Rules.Config c=Store.config(this);
-        new AlertDialog.Builder(this).setTitle("Диагностика")
-            .setMessage("Роль фильтра: "+(role()?"выдана":"не выдана")+"\nКонтакты: "+(contacts()?"разрешены":"нет доступа")+"\nЗащита: "+(c.enabled?"включена":"выключена")+(c.paused?" (пауза)":"")+"\nЛокальная база: "+c.spamNumbers.size()+"\nЗагруженная база: "+c.remoteSpam.size()+"\nПоследняя обработка: "+last+"\nПроверка реального входящего звонка выполняется отдельно.")
-            .setPositiveButton("OK",null).setNeutralButton("Проверить номер",(d,w)->testNumber()).show();
+        showInfo("Диагностика","Роль фильтра: "+(role()?"выдана":"не выдана")+"\nКонтакты: "+(contacts()?"разрешены":"нет доступа")+"\nЗащита: "+(c.enabled?"включена":"выключена")+(c.paused?" (пауза)":"")+"\nЛокальная база: "+c.spamNumbers.size()+"\nЗагруженная база: "+c.remoteSpam.size()+"\nПоследняя обработка: "+last+"\nУведомления: "+(android.os.Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED?"разрешены":"нет доступа")+"\nОнлайн-определитель: "+(Store.p(this).getBoolean("callerLookup",false)&&!Store.p(this).getString("callerEndpoint","").isEmpty()?"настроен":"не активен")+"\nПроверка реального входящего звонка выполняется отдельно.");
     }
     void testNumber(){
         EditText e=new EditText(this);e.setSingleLine();e.setInputType(android.text.InputType.TYPE_CLASS_PHONE);e.setHint("+7 …");
