@@ -1,3 +1,5 @@
+2.1: изменения интерфейса и версии. Полная сборка и тесты не запускались в текущей среде.
+
 AntiZvonok PRO 2.0 — local source verification
 PASS: 39 deterministic checks (call rules, priority, pause, international numbers, number-file parser and size limit).
 PASS: Java syntax parsing (9 source files including tests).

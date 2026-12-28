@@ -59,9 +59,13 @@ public final class MainActivity extends Activity {
         LinearLayout header=vertical();header.setPadding(dp(16),dp(10),dp(16),dp(9));add(header,title("АнтиЗвонок PRO",22));add(root,header);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);body=vertical();body.setPadding(dp(14),0,dp(14),dp(12));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         switch(tab){case "История":history();break;case "Списки":lists();break;case "Настройки":settings();break;default:home();}
-        LinearLayout nav=new LinearLayout(this);nav.setPadding(dp(6),dp(7),dp(6),dp(7));nav.setBackgroundColor(CARD);
-        String[] names={"Защита","История","Списки","Настройки"};String[] icons={"◈","◷","☷","⚙"};
-        for(int i=0;i<names.length;i++){String name=names[i];LinearLayout item=vertical();item.setGravity(Gravity.CENTER);if(tab.equals(name))item.setBackground(rounded(SECONDARY,12));TextView ico=text(icons[i],20,tab.equals(name)?MINT:MUTED);item.addView(ico);TextView lbl=text(name,11,tab.equals(name)?MINT:MUTED);item.addView(lbl);item.setPadding(0,dp(5),0,dp(5));item.setOnClickListener(v->{tab=name;render();});nav.addView(item,new LinearLayout.LayoutParams(0,-2,1));}
+        LinearLayout nav=new LinearLayout(this);nav.setOrientation(LinearLayout.HORIZONTAL);nav.setGravity(Gravity.CENTER);nav.setPadding(dp(4),dp(4),dp(4),dp(4));nav.setBackgroundColor(CARD);
+        String[] names={"Защита","История","Списки","Настройки"};
+        int[] icons={android.R.drawable.ic_lock_lock,android.R.drawable.ic_menu_recent_history,android.R.drawable.ic_menu_agenda,android.R.drawable.ic_menu_preferences};
+        for(int i=0;i<names.length;i++){String name=names[i];boolean selected=tab.equals(name);LinearLayout item=vertical();item.setGravity(Gravity.CENTER);item.setContentDescription(name);item.setSelected(selected);
+            ImageView ico=new ImageView(this);ico.setImageResource(icons[i]);ico.setColorFilter(selected?MINT:MUTED);ico.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(48),dp(28));ip.gravity=Gravity.CENTER_HORIZONTAL;if(selected)ico.setBackground(rounded(SECONDARY,14));item.addView(ico,ip);
+            TextView lbl=text(name,11,selected?MINT:MUTED);lbl.setGravity(Gravity.CENTER);lbl.setSingleLine(true);item.addView(lbl,new LinearLayout.LayoutParams(-1,-2));item.setOnClickListener(v->{tab=name;render();});nav.addView(item,new LinearLayout.LayoutParams(0,dp(54),1));}
         add(root,nav);
     }
     void home(){
@@ -77,7 +81,7 @@ public final class MainActivity extends Activity {
         heading("Правила");LinearLayout rules=card();
         toggle(rules,"Только контакты","Отклонять номера, которых нет в контактах","unknown",false);
         toggle(rules,"Разрешать контакты","Кроме номеров в чёрном списке","contactsFirst",true);
-        toggle(rules,"Локальная база спама",(Store.list(this,"spamNumbers").size()+Store.list(this,"remoteSpam").size())+" записей • локальная и загружаемая базы","spam",true);
+        toggle(rules,"База спама",(Store.list(this,"spamNumbers").size()+Store.list(this,"remoteSpam").size())+" записей • "+(Store.p(this).getString("feedUrl","").isEmpty()?"внешний источник не подключён":"источник настроен"),"spam",true);
         toggle(rules,"Блокировка по префиксам","По начальным цифрам номера","prefix",true);
         toggle(rules,"Номера вне +7","Только явный международный префикс; зона +7 включает РФ и Казахстан","foreign",false);
         toggle(rules,"Номер не передан","Только если Android передаст такой вызов","hidden",false);
@@ -116,7 +120,7 @@ public final class MainActivity extends Activity {
         LinearLayout c=card();add(c,title("Расписание",19));gap(c,12);toggle(c,"По расписанию","Все правила активны только в указанное время","scheduled",false);
         Rules.Config cfg=Store.config(this);button(c,"Начало: "+clock(cfg.start),false,()->pickTime("start",cfg.start));button(c,"Конец: "+clock(cfg.end),false,()->pickTime("end",cfg.end));add(c,text("Одинаковые начало и конец: круглосуточно.",13,MUTED));
         LinearLayout sim=card();add(sim,title("Две SIM-карты",19));add(sim,text("Общие правила для обеих SIM, если Android передаёт вызовы фильтру. Отдельная SIM в данных фильтра не гарантируется.",14,MUTED));
-        LinearLayout u=card();add(u,title("Обновления",19));add(u,text("Версия 2.0 • GitHub personalpro24-rgb",14,MUTED));gap(u,10);toggle(u,"Проверять при запуске","","autoUpdate",true);button(u,"Проверить обновления",true,()->checkUpdate(true));button(u,"Установить скачанное обновление",false,this::installUpdate);
+        LinearLayout u=card();add(u,title("Обновления",19));add(u,text("Версия 2.1 • GitHub personalpro24-rgb",14,MUTED));gap(u,10);toggle(u,"Проверять при запуске","","autoUpdate",true);button(u,"Проверить обновления",true,()->checkUpdate(true));button(u,"Установить скачанное обновление",false,this::installUpdate);
         LinearLayout privacy=card();add(privacy,title("Конфиденциальность",19));add(privacy,text("Номера, списки и история хранятся на телефоне. Интернет используется для релизов и настроенной вами базы. Номера входящих звонков не передаются. История содержит последние 500 заблокированных звонков.",14,MUTED));
         gap(privacy,8);button(privacy,"Системная роль фильтра",false,this::requestRole);
     }
