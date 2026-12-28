@@ -11,6 +11,12 @@ final class Updater {
     static final String REPO="personalpro24-rgb/AntiZvonok-PRO";
     static final class Release {final String version,url;Release(String v,String u){version=v;url=u;}}
     static File apk(Context c){return new File(c.getCacheDir(),"update.apk");}
+    static void cleanupInstalled(Context c){
+        File f=apk(c);if(!f.isFile())return;
+        try{PackageManager pm=c.getPackageManager();PackageInfo a=pm.getPackageArchiveInfo(f.getAbsolutePath(),0),b=pm.getPackageInfo(c.getPackageName(),0);
+            if(a!=null&&c.getPackageName().equals(a.packageName)&&a.getLongVersionCode()<=b.getLongVersionCode())f.delete();
+        }catch(Exception ignored){}
+    }
     static HttpURLConnection connect(String address)throws IOException{
         URL u=new URL(address);if(!"https".equals(u.getProtocol()))throw new IOException("HTTPS required");
         HttpURLConnection h=(HttpURLConnection)u.openConnection();h.setConnectTimeout(12000);h.setReadTimeout(20000);h.setRequestProperty("User-Agent","AntiZvonok-PRO");h.setInstanceFollowRedirects(false);return h;
