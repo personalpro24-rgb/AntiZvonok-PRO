@@ -14,7 +14,7 @@ final class Store {
         r.prefix=p.getBoolean("prefix",true); r.scheduled=p.getBoolean("scheduled",false);
         r.foreign=p.getBoolean("foreign",false);r.paused=p.getLong("pauseUntil",0)>System.currentTimeMillis();r.remoteSpam=list(c,"remoteSpam");
         r.hidden=p.getBoolean("hidden",false); r.start=p.getInt("start",1320); r.end=p.getInt("end",420);
-        r.white=list(c,"white");r.black=list(c,"black");r.prefixes=list(c,"prefixes");r.spamNumbers=list(c,"spamNumbers");return r;
+        r.repeat=p.getBoolean("repeat",false);if(r.repeat){Map<String,Integer> counts=new HashMap<>();JSONArray h=history(c);long cutoff=System.currentTimeMillis()-86400000L;for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o!=null&&o.optLong("time")>=cutoff){String n=o.optString("number");if(Rules.validNumber(n))counts.put(n,counts.getOrDefault(n,0)+1);}}Set<String> repeated=new HashSet<>();for(Map.Entry<String,Integer> e:counts.entrySet())if(e.getValue()>=2)repeated.add(e.getKey());r.repeated=repeated;}r.white=list(c,"white");r.black=list(c,"black");r.prefixes=list(c,"prefixes");r.spamNumbers=list(c,"spamNumbers");return r;
     }
     static synchronized JSONArray history(Context c){
         try{return new JSONArray(p(c).getString("history","[]"));}catch(Exception e){return new JSONArray();}
@@ -30,7 +30,7 @@ final class Store {
     static synchronized void diagnostic(Context c,String status){
         p(c).edit().putLong("lastScreened",System.currentTimeMillis()).putString("lastOutcome",status).apply();
     }
-    static final String[] BOOL={"enabled","unknown","contactsFirst","spam","prefix","scheduled","hidden","foreign","notifications","autoUpdate","light"};
+    static final String[] BOOL={"enabled","unknown","contactsFirst","spam","prefix","scheduled","hidden","foreign","notifications","autoUpdate","light","repeat"};
     static final String[] LIST={"white","black","prefixes","spamNumbers"};
     static JSONObject backup(Context c)throws JSONException {
         JSONObject o=new JSONObject();o.put("format",1);SharedPreferences p=p(c);
