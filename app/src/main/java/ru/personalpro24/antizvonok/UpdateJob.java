@@ -9,7 +9,7 @@ final public class UpdateJob extends JobService {
         JobScheduler j=c.getSystemService(JobScheduler.class);
         if(j==null)return;
         if(!Store.p(c).getBoolean("autoUpdate",true)){j.cancel(ID);return;}
-        if(j.getPendingJob(ID)==null)j.schedule(new JobInfo.Builder(ID,new ComponentName(c,UpdateJob.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(6*60*60*1000L).setPersisted(true).build());
+        try{if(j.getPendingJob(ID)==null)j.schedule(new JobInfo.Builder(ID,new ComponentName(c,UpdateJob.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(6*60*60*1000L).setPersisted(true).build());}catch(RuntimeException e){android.util.Log.e("AntiZvonokUpdate","Schedule failed",e);}
     }
     @Override public boolean onStartJob(JobParameters p){
         new Thread(()->{try{
