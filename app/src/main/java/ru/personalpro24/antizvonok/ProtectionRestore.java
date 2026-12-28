@@ -12,5 +12,6 @@ public final class ProtectionRestore extends BroadcastReceiver {
         ProtectionWidget.refresh(c);
         UpdateJob.schedule(c);
         SpamJob.schedule(c);
+        DirectoryJob.schedule(c);
     }
 }

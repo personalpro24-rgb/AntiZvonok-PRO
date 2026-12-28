@@ -1,5 +1,6 @@
-AntiZvonok PRO 3.2 — source checks
-PASS: 85 deterministic checks of rules, number file handling, calendar statistics and update version / schedule policy (Java 21 compiler, Java 17 source and target).
-PASS: Java syntax parser and XML parser; manifest checks for network state, boot permission and non-exported restore receiver.
-NOT RUN: full Gradle Android compilation, signed APK, on-device UI or real calls, background installation and publication.
-No external caller-ID API or community reporting backend is configured. Personal spam reports and checked-call history remain local.
+AntiZvonok PRO 3.3 — source checks
+PASS: 104 deterministic rule, file, stats, update and directory policy checks (Java 21 compiler, Java 17 source and target).
+PASS: bundled directory parser, 17 distinct entries, revision 1.
+PASS: Java syntax (18 files), XML (7 files) and manifest directory job permission checks.
+NOT RUN: full Gradle Android compilation, signed APK, on-device UI or real calls, scheduled download and notification delivery.
+Public business number directory is not a caller identity or reputation service; it never changes call blocking decisions. No third-party caller-ID API or community spam backend configured.

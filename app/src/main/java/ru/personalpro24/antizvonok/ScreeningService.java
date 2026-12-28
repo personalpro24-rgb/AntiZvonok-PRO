@@ -52,8 +52,30 @@ public final class ScreeningService extends CallScreeningService {
         try{
             respondToCall(d,new CallResponse.Builder().setDisallowCall(block).setRejectCall(block)
                 .setSkipCallLog(false).setSkipNotification(block).build());
-            WORKERS.execute(()->{Store.diagnostic(this,outcome);if(block){Store.log(this,number,reason);notifyBlocked(number,reason);ProtectionWidget.refresh(this);}if(!block&&Store.p(this).getBoolean("enabled",true)&&Store.p(this).getBoolean("allowedLog",true)&&Rules.validNumber(number)&&contact(this,"+"+number)==Rules.Contact.NO)Store.logAllowed(this,number,outcome);if(CallerLookup.available()&&Store.p(this).getBoolean("callerLookup",false)&&Rules.validNumber(number)&&contact(this,"+"+number)==Rules.Contact.NO)CallerLookup.request(this,number,label->notifyCaller(number,label));});
+            WORKERS.execute(()->{
+                Store.diagnostic(this,outcome);
+                if(block){Store.log(this,number,reason);notifyBlocked(number,reason);ProtectionWidget.refresh(this);}
+                Uri handle=d.getHandle();
+                String raw=handle!=null&&"tel".equals(handle.getScheme())?handle.getSchemeSpecificPart():"";
+                if(!block&&Store.p(this).getBoolean("enabled",true)&&Store.p(this).getBoolean("allowedLog",true)&&Rules.validNumber(number)&&contact(this,"+"+number)==Rules.Contact.NO)Store.logAllowed(this,number,outcome);
+                if(!block&&!number.isEmpty()&&Store.p(this).getBoolean("directoryNotify",true)){
+                    DirectoryIndex.Entry entry=CallerDirectory.find(this,raw);
+                    if(entry!=null)notifyDirectory(entry);
+                }
+                if(CallerLookup.available()&&Store.p(this).getBoolean("callerLookup",false)&&Rules.validNumber(number)&&contact(this,"+"+number)==Rules.Contact.NO)CallerLookup.request(this,number,label->notifyCaller(number,label));
+            });
         }catch(Exception ignored){WORKERS.execute(()->Store.diagnostic(this,"Ошибка ответа Android: результат неизвестен"));}
+    }
+    private void notifyDirectory(DirectoryIndex.Entry entry){
+        if(!Store.p(this).getBoolean("directoryNotify",true))return;
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;
+        try{
+            NotificationManager m=getSystemService(NotificationManager.class);if(m==null)return;
+            m.createNotificationChannel(new NotificationChannel("directory","Справочник организаций",NotificationManager.IMPORTANCE_HIGH));
+            String detail=entry.label()+". Номер может быть подменён.";
+            PendingIntent pi=PendingIntent.getActivity(this,33033,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+            m.notify(33033,new Notification.Builder(this,"directory").setSmallIcon(android.R.drawable.ic_menu_call).setContentTitle("Совпадение с публичным номером").setContentText(detail).setStyle(new Notification.BigTextStyle().bigText(detail)).setVisibility(Notification.VISIBILITY_PRIVATE).setTimeoutAfter(20000).setContentIntent(pi).setAutoCancel(true).build());
+        }catch(Exception ignored){}
     }
     private void notifyCaller(String number,String label){
         if(!Store.p(this).getBoolean("callerLookup",false))return;

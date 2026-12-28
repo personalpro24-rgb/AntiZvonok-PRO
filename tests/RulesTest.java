@@ -66,6 +66,16 @@ public class RulesTest {
         eq(true,UpdatePolicy.matches(12,"name",12,"3.2"));eq(false,UpdatePolicy.matches(12,"name",11,"3.1.1"));
         eq(true,UpdatePolicy.matches(-1,"3.2",12,"3.2.0"));eq(false,UpdatePolicy.matches(-1,"3.2",13,"3.3"));
         for(String bad:new String[]{"build-0","build-no","build-99999999999999999999999"}){try{UpdatePolicy.buildCode(bad);throw new AssertionError("Invalid build tag");}catch(java.io.IOException expected){count++;}}
+        String directory="AZDIR\t1\n78001112233\tExample\tCategory\thttps://example.org/contact\n900\tExample short\tCategory\thttps://example.org/short\n";
+        DirectoryIndex idx=DirectoryIndex.parse(new java.io.StringReader(directory));
+        eq(1L,idx.revision);eq(2,idx.entries.size());eq("Example",idx.find("+7 (800) 111-22-33").name);
+        eq("Example",idx.find("8 800 111-22-33").name);eq("Example",idx.find("0078001112233").name);
+        eq("Example short",idx.find("900").name);eq(null,idx.find("+900"));eq(null,idx.find("18001112233"));eq(null,idx.find("abc78001112233"));eq(null,idx.find("78001112234"));eq(null,idx.find(null));
+        for(String bad:new String[]{"", "AZDIR\t0\n", "AZDIR\t1\n", directory+"900\tDuplicate\tCategory\thttps://example.org\n",directory+"7\tPrefix\tCategory\thttps://example.org\n",directory+"78001234567\tName\tCategory\thttp://example.org\n",directory+"78001234567\tName\tCategory\thttps://user@example.org\n"}){
+            try{DirectoryIndex.parse(new java.io.StringReader(bad));throw new AssertionError("Invalid directory accepted");}catch(java.io.IOException expected){count++;}
+        }
+        // Directory data must never bypass the local blocking rules.
+        c=new Rules.Config();c.black=Set.of("78001112233");eq(true,Rules.evaluate(c,"78001112233",Rules.Contact.NO,0,true).blocked);
         System.out.println("PASS: "+count+" rule and file checks");
         if(args.length>0){java.nio.file.Path report=java.nio.file.Path.of(args[0]);java.nio.file.Files.createDirectories(report.getParent());java.nio.file.Files.writeString(report,"<testsuite name=\"RulesTest\" tests=\""+count+"\" failures=\"0\" errors=\"0\" skipped=\"0\"></testsuite>");}
     }

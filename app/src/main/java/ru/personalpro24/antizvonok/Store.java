@@ -52,11 +52,11 @@ final class Store {
     static synchronized void diagnostic(Context c,String status){
         p(c).edit().putLong("lastScreened",System.currentTimeMillis()).putString("lastOutcome",status).apply();
     }
-    static final String[] BOOL={"enabled","unknown","contactsFirst","spam","prefix","scheduled","hidden","foreign","notifications","autoUpdate","light","repeat","summaryNotifications","allowedLog"};
+    static final String[] BOOL={"enabled","unknown","contactsFirst","spam","prefix","scheduled","hidden","foreign","notifications","autoUpdate","light","repeat","summaryNotifications","allowedLog","directoryNotify"};
     static final String[] LIST={"white","black","prefixes","spamNumbers"};
     static JSONObject backup(Context c)throws JSONException {
         JSONObject o=new JSONObject();o.put("format",1);SharedPreferences p=p(c);
-        for(String k:BOOL)o.put(k,p.getBoolean(k,Arrays.asList("enabled","contactsFirst","spam","prefix","autoUpdate","allowedLog").contains(k)));
+        for(String k:BOOL)o.put(k,p.getBoolean(k,Arrays.asList("enabled","contactsFirst","spam","prefix","autoUpdate","allowedLog","directoryNotify").contains(k)));
         o.put("start",p.getInt("start",1320));o.put("end",p.getInt("end",420));
         for(String k:LIST)o.put(k,new JSONArray(new TreeSet<>(list(c,k))));
         return o;
