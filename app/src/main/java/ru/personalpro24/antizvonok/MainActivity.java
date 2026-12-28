@@ -24,7 +24,7 @@ public final class MainActivity extends Activity {
     private String historyQuery="",listQuery="",ioList="spamNumbers"; private boolean feedBusy=false;
     private ScrollView currentScroll; private LinearLayout body; private String tab="Защита"; private String listTab="black";
     private boolean updateBusy=false, autoChecked=false;
-    @Override public void onCreate(Bundle b){if(Store.p(this).getBoolean("light",false))setTheme(R.style.LightTheme);super.onCreate(b);SpamJob.schedule(this);if(b!=null){tab=b.getString("tab","Защита");listTab=b.getString("listTab","black");autoChecked=b.getBoolean("autoChecked");}render();}
+    @Override public void onCreate(Bundle b){if(Store.p(this).getBoolean("light",false))setTheme(R.style.LightTheme);super.onCreate(b);Updater.cleanupInstalled(this);SpamJob.schedule(this);if(b!=null){tab=b.getString("tab","Защита");listTab=b.getString("listTab","black");autoChecked=b.getBoolean("autoChecked");}render();}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("tab",tab);b.putString("listTab",listTab);b.putBoolean("autoChecked",autoChecked);}
     @Override public void onResume(){super.onResume();render();if(!autoChecked && Store.p(this).getBoolean("autoUpdate",true)){autoChecked=true;checkUpdate(false);}}
     int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
@@ -78,7 +78,7 @@ public final class MainActivity extends Activity {
         button(status,c.paused?"Возобновить защиту":"Приостановить защиту",false,()->{if(c.paused){Store.p(this).edit().remove("pauseUntil").apply();render();}else pauseDialog();});
         if(!contacts()){add(status,text("Разреши доступ к контактам для корректной работы правил. Без доступа неизвестные звонки не блокируются по этому признаку.",13,MUTED));gap(status,8);button(status,"Разрешить контакты",true,()->requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},11));}
         LinearLayout stats=card();Calendar today=Calendar.getInstance();today.set(Calendar.HOUR_OF_DAY,0);today.set(Calendar.MINUTE,0);today.set(Calendar.SECOND,0);today.set(Calendar.MILLISECOND,0);int count=0;JSONArray h=Store.history(this);for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o!=null&&o.optLong("time")>=today.getTimeInMillis())count++;}
-        LinearLayout r=new LinearLayout(this);LinearLayout a=vertical(),b=vertical();add(a,text("Сегодня (в журнале)",13,MUTED));add(a,title(""+count,30));add(b,text("Всего",13,MUTED));add(b,title(""+Store.p(this).getLong("total",0),30));r.addView(a,new LinearLayout.LayoutParams(0,-2,1));r.addView(b,new LinearLayout.LayoutParams(0,-2,1));add(stats,r);
+        LinearLayout r=new LinearLayout(this);LinearLayout a=vertical(),b=vertical();add(a,text("Сегодня (в журнале)",13,MUTED));add(a,title(""+count,30));add(b,text("Всего",13,MUTED));add(b,title(""+Store.p(this).getLong("total",0),30));r.addView(a,new LinearLayout.LayoutParams(0,-2,1));r.addView(b,new LinearLayout.LayoutParams(0,-2,1));add(stats,r);gap(stats,10);Calendar week=Calendar.getInstance(),month=Calendar.getInstance();week.add(Calendar.DAY_OF_YEAR,-6);month.add(Calendar.DAY_OF_YEAR,-29);for(Calendar day:new Calendar[]{week,month}){day.set(Calendar.HOUR_OF_DAY,0);day.set(Calendar.MINUTE,0);day.set(Calendar.SECOND,0);day.set(Calendar.MILLISECOND,0);}int w=0,m=0;for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null)continue;long t=o.optLong("time");if(t>=week.getTimeInMillis())w++;if(t>=month.getTimeInMillis())m++;}add(stats,text("7 дней: "+w+"  •  30 дней: "+m+" (в журнале)",14,MUTED));
         heading("Правила");LinearLayout rules=card();
         toggle(rules,"Только контакты","Отклонять номера, которых нет в контактах","unknown",false);
         toggle(rules,"Разрешать контакты","Кроме номеров в чёрном списке","contactsFirst",true);
@@ -109,10 +109,29 @@ public final class MainActivity extends Activity {
         AlertDialog d=new AlertDialog.Builder(this).setTitle(key.equals("prefixes")?"Добавить префикс":"Добавить номер").setView(ed).setPositiveButton("Сохранить",null).setNegativeButton("Отмена",null).create();d.setOnShowListener(x->d.getButton(-1).setOnClickListener(v->{String raw=ed.getText().toString().trim();String n=key.equals("prefixes")?Rules.normalizePrefix(raw):Rules.normalize(raw);if(!raw.matches("[+0-9() .-]+")||!(key.equals("prefixes")?Rules.validPrefix(n):Rules.validNumber(n))){ed.setError("Проверь номер");return;}Set<String>a=Store.list(this,key);if(a.size()>=50000&&!a.contains(n)){ed.setError("Лимит 50 000");return;}a.add(n);Store.set(this,key,a);d.dismiss();render();}));d.show();
     }
     void history(){
-        JSONArray h=Store.history(this);heading("Заблокированные звонки");button(body,historyQuery.isEmpty()?"Поиск по номеру или причине":"Поиск: "+historyQuery,false,()->search(true));Map<String,Integer> repeats=new HashMap<>();for(int j=0;j<h.length();j++){JSONObject x=h.optJSONObject(j);if(x!=null){String n=x.optString("number");repeats.put(n,repeats.getOrDefault(n,0)+1);}}if(h.length()>0&&!historyQuery.isEmpty()){int matches=0;for(int j=0;j<h.length();j++){JSONObject x=h.optJSONObject(j);if(x!=null&&(x.optString("number").contains(historyQuery)||x.optString("reason").toLowerCase(Locale.ROOT).contains(historyQuery.toLowerCase(Locale.ROOT))))matches++;}if(matches==0)add(body,text("Ничего не найдено",15,MUTED));}if(h.length()==0){LinearLayout c=card();add(c,text("Пока нет записей",17,MUTED));}
-        SimpleDateFormat f=new SimpleDateFormat("dd.MM.yyyy  HH:mm",Locale.getDefault());
-        for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null)continue;String n=o.optString("number");if(!historyQuery.isEmpty()&&!n.contains(historyQuery)&&!o.optString("reason").toLowerCase(Locale.ROOT).contains(historyQuery.toLowerCase(Locale.ROOT)))continue;LinearLayout c=card();add(c,title(n.isEmpty()?"Номер не передан":"+"+n,19));add(c,text(o.optString("reason")+"  •  "+f.format(new Date(o.optLong("time")))+"  •  "+repeats.getOrDefault(n,1)+" в журнале",13,MUTED));if(Rules.validNumber(n)){gap(c,8);button(c,"В белый список",false,()->quickList("white",n));button(c,"В чёрный список",false,()->quickList("black",n));}}
+        JSONArray h=Store.history(this);heading("Заблокированные звонки");
+        button(body,historyQuery.isEmpty()?"Поиск по номеру или причине":"Поиск: "+historyQuery,false,()->search(true));
+        Map<String,ArrayList<JSONObject>> groups=new LinkedHashMap<>();
+        for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null)continue;String n=o.optString("number");groups.computeIfAbsent(n,k->new ArrayList<>()).add(o);}
+        int shown=0;
+        for(Map.Entry<String,ArrayList<JSONObject>> entry:groups.entrySet()){
+            String n=entry.getKey();ArrayList<JSONObject> calls=entry.getValue();
+            calls.sort((a,b)->Long.compare(b.optLong("time"),a.optLong("time")));
+            boolean match=historyQuery.isEmpty()||n.contains(historyQuery);
+            for(JSONObject o:calls)if(o.optString("reason").toLowerCase(Locale.ROOT).contains(historyQuery.toLowerCase(Locale.ROOT)))match=true;
+            if(!match)continue;shown++;JSONObject latest=calls.get(0);LinearLayout c=card();
+            add(c,title(n.isEmpty()?"Номер не передан":"+"+n,19));
+            add(c,text(latest.optString("reason")+" • "+dateLabel(latest.optLong("time")),13,MUTED));
+            add(c,text("Попыток в журнале: "+calls.size(),15,MINT));gap(c,8);
+            button(c,"Все попытки",false,()->{StringBuilder details=new StringBuilder();for(JSONObject o:calls)details.append(dateLabel(o.optLong("time"))).append(" — ").append(o.optString("reason")).append("\n");showInfo("История номера",details.toString());});
+            if(Rules.validNumber(n)){button(c,"В белый список",false,()->quickList("white",n));button(c,"В чёрный список",false,()->quickList("black",n));}
+        }
+        if(shown==0)add(body,text(h.length()==0?"Пока нет записей":"Ничего не найдено",15,MUTED));
         if(h.length()>0)button(body,"Очистить историю и счётчик",false,()->confirm("Удалить историю?",()->{Store.clear(this);render();}));
+    }
+    void showInfo(String name,String message){
+        Dialog d=new Dialog(this);LinearLayout panel=vertical();panel.setPadding(dp(20),dp(20),dp(20),dp(12));panel.setBackground(rounded(CARD,22));add(panel,title(name,20));gap(panel,12);
+        ScrollView scroll=new ScrollView(this);TextView content=text(message,15,TEXT);scroll.addView(content);panel.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(320),getResources().getDisplayMetrics().heightPixels/2)));gap(panel,12);button(panel,"Закрыть",true,d::dismiss);d.setContentView(panel);d.show();if(d.getWindow()!=null){d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);d.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.9),-2);}
     }
     void settings(){
         LinearLayout general=card();add(general,title("Приложение",19));toggle(general,"Светлая тема","","light",false);toggle(general,"Уведомления о блокировках","Без номера на экране блокировки","notifications",false);
