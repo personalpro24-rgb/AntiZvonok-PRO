@@ -52,7 +52,7 @@ final class Updater {
         if(!a.matches("[0-9]+(\\.[0-9]+){0,3}")||!b.matches("[0-9]+(\\.[0-9]+){0,3}"))throw new IOException("Некорректная версия");
         String[] x=a.split("\\."),y=b.split("\\.");for(int i=0;i<Math.max(x.length,y.length);i++){int p=i<x.length?Integer.parseInt(x[i]):0,q=i<y.length?Integer.parseInt(y[i]):0;if(p!=q)return Integer.compare(p,q);}return 0;
     }
-    static void download(Context c,Release r)throws Exception{
+    static synchronized void download(Context c,Release r)throws Exception{
         File tmp=new File(c.getCacheDir(),"update-temp.apk");if(tmp.exists())tmp.delete();
         HttpURLConnection h=open(r.url);
         try {
