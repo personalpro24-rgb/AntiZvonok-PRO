@@ -7,7 +7,7 @@ public final class Rules {
     public enum Contact { YES, NO, UNAVAILABLE }
     public static final class Config {
         public boolean enabled=true, unknown=false, contactsFirst=true, spam=true, prefix=true, scheduled=false, hidden=false, foreign=false, paused=false;
-        public int start=1320,end=420;
+        public int start=1320,end=420; public boolean repeat=false; public Set<String> repeated=Collections.emptySet();
         public Set<String> white=Collections.emptySet(), black=Collections.emptySet(), prefixes=Collections.emptySet(), spamNumbers=Collections.emptySet(), remoteSpam=Collections.emptySet();
     }
     public static String normalize(String s) {
@@ -55,6 +55,7 @@ public final class Rules {
         if(c.foreign && internationalKnown && number.length()>=10 && !number.startsWith("7"))return block("Номер вне зоны +7");
         if(c.prefix){String longest="";for(String p:c.prefixes)if(number.startsWith(p)&&p.length()>longest.length())longest=p;if(!longest.isEmpty())return block("Префикс +"+longest);}
         if(c.unknown && contact==Contact.NO)return block("Не в контактах");
+        if(c.repeat && contact==Contact.NO && c.repeated.contains(number))return block("Повторный нежелательный звонок");
         return allow(c.unknown&&contact==Contact.UNAVAILABLE?"Контакты недоступны: правило не применено":"Нет совпадения с активными правилами");
     }
 }
