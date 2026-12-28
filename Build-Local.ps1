@@ -2,7 +2,7 @@
 Set-Location $PSScriptRoot
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Setup-Signing.ps1"
 if($LASTEXITCODE -ne 0){throw 'Signing setup failed'}
-& "$PSScriptRoot\gradlew.bat" --no-daemon clean assembleRelease
+& "$PSScriptRoot\gradlew.bat" --no-daemon clean assembleRelease verifyRules
 if($LASTEXITCODE -ne 0){throw 'Build failed; no release published'}
 $apk=Join-Path $PSScriptRoot 'app\build\outputs\apk\release\app-release.apk'
 if(!(Test-Path $apk)){throw 'Signed APK not found'}

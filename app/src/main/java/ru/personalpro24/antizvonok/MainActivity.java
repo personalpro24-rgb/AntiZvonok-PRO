@@ -20,10 +20,12 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public final class MainActivity extends Activity {
-    private static final int BG=0xff101722,CARD=0xff1d2837,MINT=0xff52e0b0,TEXT=0xfff0f5fa,MUTED=0xffa8bacd;
+    private int BG,CARD,MINT,TEXT,MUTED,SECONDARY;
+    private String historyQuery="",listQuery="",ioList="spamNumbers"; private boolean feedBusy=false;
     private LinearLayout body; private String tab="Защита"; private String listTab="black";
     private boolean updateBusy=false, autoChecked=false;
-    @Override public void onCreate(Bundle b){super.onCreate(b);render();}
+    @Override public void onCreate(Bundle b){if(Store.p(this).getBoolean("light",false))setTheme(R.style.LightTheme);super.onCreate(b);if(b!=null){tab=b.getString("tab","Защита");listTab=b.getString("listTab","black");autoChecked=b.getBoolean("autoChecked");}render();}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("tab",tab);b.putString("listTab",listTab);b.putBoolean("autoChecked",autoChecked);}
     @Override public void onResume(){super.onResume();render();if(!autoChecked && Store.p(this).getBoolean("autoUpdate",true)){autoChecked=true;checkUpdate(false);}}
     int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
     GradientDrawable rounded(int c,int radius){GradientDrawable b=new GradientDrawable();b.setColor(c);b.setCornerRadius(dp(radius));return b;}
@@ -32,58 +34,68 @@ public final class MainActivity extends Activity {
     TextView title(String s,int size){TextView v=text(s,size,TEXT);v.setTypeface(null,Typeface.BOLD);return v;}
     void gap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
     void add(LinearLayout l,View v){l.addView(v,new LinearLayout.LayoutParams(-1,-2));}
-    LinearLayout card(){LinearLayout c=vertical();c.setBackground(rounded(CARD,20));c.setPadding(dp(16),dp(15),dp(16),dp(15));add(body,c);gap(body,12);return c;}
+    LinearLayout card(){LinearLayout c=vertical();c.setBackground(rounded(CARD,20));c.setPadding(dp(13),dp(12),dp(13),dp(12));add(body,c);gap(body,10);return c;}
     void heading(String s){add(body,title(s,19));gap(body,10);}
     void button(LinearLayout l,String s,boolean primary,Runnable run){
-        TextView b=text(s,15,primary?BG:TEXT);b.setTypeface(null,Typeface.BOLD);b.setGravity(Gravity.CENTER);b.setMinHeight(dp(48));b.setPadding(dp(10),dp(9),dp(10),dp(9));b.setBackground(rounded(primary?MINT:0xff304056,13));b.setOnClickListener(v->run.run());add(l,b);gap(l,8);
+        TextView b=text(s,15,primary?0xff082f26:TEXT);b.setTypeface(null,Typeface.BOLD);b.setGravity(Gravity.CENTER);b.setMinHeight(dp(44));b.setPadding(dp(10),dp(9),dp(10),dp(9));b.setBackground(rounded(primary?MINT:SECONDARY,13));b.setOnClickListener(v->run.run());add(l,b);gap(l,8);
     }
     void toggle(LinearLayout p,String label,String desc,String key,boolean def){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout wording=vertical();add(wording,title(label,16));if(!desc.isEmpty())add(wording,text(desc,13,MUTED));
-        row.addView(wording,new LinearLayout.LayoutParams(0,-2,1));Switch sw=new Switch(this);sw.setContentDescription(label);sw.setChecked(Store.p(this).getBoolean(key,def));sw.setOnCheckedChangeListener((b,on)->{Store.p(this).edit().putBoolean(key,on).apply();if(key.equals("enabled")||key.equals("scheduled"))render();});row.addView(sw);add(p,row);gap(p,14);
+        row.addView(wording,new LinearLayout.LayoutParams(0,-2,1));Switch sw=new Switch(this);sw.setContentDescription(label);sw.setChecked(Store.p(this).getBoolean(key,def));sw.setOnCheckedChangeListener((b,on)->{Store.p(this).edit().putBoolean(key,on).apply();if(key.equals("notifications")&&on&&android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},13);if(key.equals("feedAuto"))SpamJob.schedule(this);if(key.equals("light"))recreate();else if(key.equals("enabled")||key.equals("scheduled"))render();});row.addView(sw);add(p,row);gap(p,14);
     }
     boolean role(){RoleManager r=getSystemService(RoleManager.class);return r!=null&&r.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)&&r.isRoleHeld(RoleManager.ROLE_CALL_SCREENING);}
     boolean contacts(){return checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED;}
     void requestRole(){RoleManager r=getSystemService(RoleManager.class);if(r!=null&&r.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING))startActivityForResult(r.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING),10);else toast("Фильтрация звонков недоступна на этом устройстве");}
     void render(){
+        boolean light=Store.p(this).getBoolean("light",false);
+        BG=light?0xffedf2f5:0xff101722;CARD=light?0xffffffff:0xff1d2837;MINT=light?0xff26ba8d:0xff52e0b0;TEXT=light?0xff152638:0xfff0f5fa;MUTED=light?0xff526575:0xffa8bacd;SECONDARY=light?0xffe1e9ed:0xff304056;
+        getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(CARD);
+        getWindow().getDecorView().setSystemUiVisibility(light?(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR):0);
+        if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         LinearLayout root=vertical();root.setBackgroundColor(BG);
-        root.setOnApplyWindowInsetsListener((v,i)->{if(android.os.Build.VERSION.SDK_INT>=30){android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(a.left,a.top,a.right,a.bottom);}return i;});
+        root.setOnApplyWindowInsetsListener((v,i)->{if(android.os.Build.VERSION.SDK_INT>=30){android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(a.left,a.top,a.right,a.bottom);}return i;});
         setContentView(root);root.requestApplyInsets();
-        LinearLayout header=vertical();header.setPadding(dp(20),dp(16),dp(20),dp(14));add(header,title("АнтиЗвонок PRO",25));add(header,text("ЗАЩИТА ВХОДЯЩИХ  •  "+tab.toUpperCase(Locale.ROOT),11,MINT));add(root,header);
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);body=vertical();body.setPadding(dp(20),0,dp(20),dp(12));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout header=vertical();header.setPadding(dp(16),dp(10),dp(16),dp(9));add(header,title("АнтиЗвонок PRO",22));add(root,header);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);body=vertical();body.setPadding(dp(14),0,dp(14),dp(12));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         switch(tab){case "История":history();break;case "Списки":lists();break;case "Настройки":settings();break;default:home();}
         LinearLayout nav=new LinearLayout(this);nav.setPadding(dp(6),dp(7),dp(6),dp(7));nav.setBackgroundColor(CARD);
         String[] names={"Защита","История","Списки","Настройки"};String[] icons={"◈","◷","☷","⚙"};
-        for(int i=0;i<names.length;i++){String name=names[i];LinearLayout item=vertical();item.setGravity(Gravity.CENTER);if(tab.equals(name))item.setBackground(rounded(0xff304056,12));TextView ico=text(icons[i],23,tab.equals(name)?MINT:MUTED);item.addView(ico);TextView lbl=text(name,12,tab.equals(name)?MINT:MUTED);item.addView(lbl);item.setPadding(0,dp(5),0,dp(5));item.setOnClickListener(v->{tab=name;render();});nav.addView(item,new LinearLayout.LayoutParams(0,-2,1));}
+        for(int i=0;i<names.length;i++){String name=names[i];LinearLayout item=vertical();item.setGravity(Gravity.CENTER);if(tab.equals(name))item.setBackground(rounded(SECONDARY,12));TextView ico=text(icons[i],20,tab.equals(name)?MINT:MUTED);item.addView(ico);TextView lbl=text(name,11,tab.equals(name)?MINT:MUTED);item.addView(lbl);item.setPadding(0,dp(5),0,dp(5));item.setOnClickListener(v->{tab=name;render();});nav.addView(item,new LinearLayout.LayoutParams(0,-2,1));}
         add(root,nav);
     }
     void home(){
-        Rules.Config c=Store.config(this);LinearLayout status=card();boolean active=role()&&c.enabled;
-        TextView s=title(active?"●  Защита включена":"○  Защита не активна",22);s.setTextColor(active?MINT:0xffffb778);add(status,s);gap(status,8);
-        add(status,text(!role()?"Выбери приложение для фильтрации вызовов в Android.":c.enabled?"Правила применяются к вызовам, переданным Android.":"Фильтрация отключена.",14,MUTED));gap(status,12);
+        Rules.Config c=Store.config(this);LinearLayout status=card();Calendar now=Calendar.getInstance();boolean active=role()&&c.enabled&&!c.paused&&(!c.scheduled||Rules.inWindow(now.get(Calendar.HOUR_OF_DAY)*60+now.get(Calendar.MINUTE),c.start,c.end));
+        TextView s=title(active?"●  Защита включена":c.paused?"Защита на паузе":"○  Защита не активна",20);s.setTextColor(active?MINT:0xffffb778);add(status,s);gap(status,8);
+        add(status,text(!role()?"Выбери приложение для фильтрации вызовов в Android.":c.paused?"Пауза до "+new SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date(Store.p(this).getLong("pauseUntil",0))):active?"Фильтр готов к входящим звонкам.":"Фильтрация отключена или вне расписания.",14,MUTED));gap(status,12);
         if(!role())button(status,"Активировать защиту",true,this::requestRole);
         toggle(status,"Блокировка звонков","","enabled",true);
+        button(status,c.paused?"Возобновить защиту":"Приостановить защиту",false,()->{if(c.paused){Store.p(this).edit().remove("pauseUntil").apply();render();}else pauseDialog();});
         if(!contacts()){add(status,text("Разреши доступ к контактам для корректной работы правил. Без доступа неизвестные звонки не блокируются по этому признаку.",13,MUTED));gap(status,8);button(status,"Разрешить контакты",true,()->requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},11));}
         LinearLayout stats=card();Calendar today=Calendar.getInstance();today.set(Calendar.HOUR_OF_DAY,0);today.set(Calendar.MINUTE,0);today.set(Calendar.SECOND,0);today.set(Calendar.MILLISECOND,0);int count=0;JSONArray h=Store.history(this);for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o!=null&&o.optLong("time")>=today.getTimeInMillis())count++;}
         LinearLayout r=new LinearLayout(this);LinearLayout a=vertical(),b=vertical();add(a,text("Сегодня (в журнале)",13,MUTED));add(a,title(""+count,30));add(b,text("Всего",13,MUTED));add(b,title(""+Store.p(this).getLong("total",0),30));r.addView(a,new LinearLayout.LayoutParams(0,-2,1));r.addView(b,new LinearLayout.LayoutParams(0,-2,1));add(stats,r);
         heading("Правила");LinearLayout rules=card();
         toggle(rules,"Только контакты","Отклонять номера, которых нет в контактах","unknown",false);
         toggle(rules,"Разрешать контакты","Кроме номеров в чёрном списке","contactsFirst",true);
-        toggle(rules,"Локальная база спама",Store.list(this,"spamNumbers").size()+" номеров • импорт в списках","spam",true);
+        toggle(rules,"Локальная база спама",(Store.list(this,"spamNumbers").size()+Store.list(this,"remoteSpam").size())+" записей • локальная и загружаемая базы","spam",true);
         toggle(rules,"Блокировка по префиксам","По начальным цифрам номера","prefix",true);
+        toggle(rules,"Номера вне +7","Только явный международный префикс; зона +7 включает РФ и Казахстан","foreign",false);
         toggle(rules,"Номер не передан","Только если Android передаст такой вызов","hidden",false);
         button(rules,"Скрытые номера — системная настройка",false,()->new AlertDialog.Builder(this).setTitle("Скрытые номера").setMessage("Android обычно не передаёт скрытые вызовы стороннему фильтру. На Samsung открой Телефон → ⋮ → Настройки → Блокировка номеров → Блокировать вызовы с неизвестных/скрытых номеров (название зависит от версии One UI).").setPositiveButton("Открыть Телефон",(d,w)->{try{startActivity(new Intent(Intent.ACTION_DIAL));}catch(Exception e){toast("Открой приложение Телефон");}}).setNegativeButton("Закрыть",null).show());
     }
     void lists(){
         String[][] options={{"black","Чёрный список"},{"white","Белый список"},{"prefixes","Префиксы"},{"spamNumbers","База спама"}};
-        LinearLayout choose=card();for(String[] option:options){String k=option[0];button(choose,option[1]+"  ·  "+Store.list(this,k).size(),listTab.equals(k),()->{listTab=k;render();});}
+        LinearLayout choose=card();for(String[] option:options){String k=option[0];button(choose,option[1]+"  ·  "+Store.list(this,k).size(),listTab.equals(k),()->{listTab=k;listQuery="";render();});}
         LinearLayout c=card();String key=listTab;Set<String> values=Store.list(this,key);add(c,title(key.equals("black")?"Чёрный список":key.equals("white")?"Белый список":key.equals("prefixes")?"Префиксы":"Локальная база спама",19));gap(c,8);
         if(key.equals("spamNumbers"))add(c,text("Проверяются только импортированные номера. Источник и актуальность определяет владелец списка.",14,MUTED));
         if(key.equals("prefixes"))add(c,text("Минимум 3 цифры. Например +7495. Это заблокирует весь указанный диапазон.",14,MUTED));
         gap(c,8);button(c,key.equals("prefixes")?"Добавить префикс":"Добавить номер",true,()->addNumber(key,""));
-        if(key.equals("spamNumbers"))button(c,"Импортировать TXT / CSV",false,()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,12);});
+        button(c,"Импорт TXT / CSV",false,()->{ioList=key;openFile(12);});
+        button(c,"Экспорт списка",false,()->{ioList=key;createFile(14,"text/plain",key+".txt");});
+        button(c,listQuery.isEmpty()?"Поиск в списке":"Поиск: "+listQuery,false,()->search(false));
+        if(key.equals("spamNumbers"))feedCard();
         if(values.isEmpty())add(c,text("Список пуст",15,MUTED));
-        ArrayList<String> sorted=new ArrayList<>(values);Collections.sort(sorted);int shown=0;for(String n:sorted){if(shown++>=200){add(c,text("Показано 200 записей из "+values.size(),13,MUTED));break;}LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.addView(text("+"+n,16,TEXT),new LinearLayout.LayoutParams(0,-2,1));TextView remove=text("Удалить",13,0xffffa69e);remove.setPadding(dp(8),dp(14),0,dp(14));remove.setOnClickListener(v->confirm("Удалить +"+n+"?",()->{Set<String>x=Store.list(this,key);x.remove(n);Store.set(this,key,x);render();}));row.addView(remove);add(c,row);}
+        ArrayList<String> sorted=new ArrayList<>(values);Collections.sort(sorted);int shown=0;for(String n:sorted){if(!listQuery.isEmpty()&&!n.contains(listQuery))continue;if(shown++>=200){add(c,text("Показано 200 записей из "+values.size(),13,MUTED));break;}LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.addView(text("+"+n,16,TEXT),new LinearLayout.LayoutParams(0,-2,1));TextView remove=text("Удалить",13,Store.p(this).getBoolean("light",false)?0xff9d2b25:0xffffa69e);remove.setPadding(dp(8),dp(14),0,dp(14));remove.setOnClickListener(v->confirm("Удалить +"+n+"?",()->{Set<String>x=Store.list(this,key);x.remove(n);Store.set(this,key,x);render();}));row.addView(remove);add(c,row);}
         if(!values.isEmpty())button(c,"Очистить список",false,()->confirm("Очистить весь список?",()->{Store.set(this,key,new HashSet<>());render();}));
     }
     void addNumber(String key,String initial){
@@ -91,29 +103,43 @@ public final class MainActivity extends Activity {
         AlertDialog d=new AlertDialog.Builder(this).setTitle(key.equals("prefixes")?"Добавить префикс":"Добавить номер").setView(ed).setPositiveButton("Сохранить",null).setNegativeButton("Отмена",null).create();d.setOnShowListener(x->d.getButton(-1).setOnClickListener(v->{String raw=ed.getText().toString().trim();String n=key.equals("prefixes")?Rules.normalizePrefix(raw):Rules.normalize(raw);if(!raw.matches("[+0-9() .-]+")||!(key.equals("prefixes")?Rules.validPrefix(n):Rules.validNumber(n))){ed.setError("Проверь номер");return;}Set<String>a=Store.list(this,key);if(a.size()>=50000&&!a.contains(n)){ed.setError("Лимит 50 000");return;}a.add(n);Store.set(this,key,a);d.dismiss();render();}));d.show();
     }
     void history(){
-        JSONArray h=Store.history(this);heading("Заблокированные звонки");if(h.length()==0){LinearLayout c=card();add(c,text("Пока нет записей",17,MUTED));}
+        JSONArray h=Store.history(this);heading("Заблокированные звонки");button(body,historyQuery.isEmpty()?"Поиск по номеру или причине":"Поиск: "+historyQuery,false,()->search(true));Map<String,Integer> repeats=new HashMap<>();for(int j=0;j<h.length();j++){JSONObject x=h.optJSONObject(j);if(x!=null){String n=x.optString("number");repeats.put(n,repeats.getOrDefault(n,0)+1);}}if(h.length()==0){LinearLayout c=card();add(c,text("Пока нет записей",17,MUTED));}
         SimpleDateFormat f=new SimpleDateFormat("dd.MM.yyyy  HH:mm",Locale.getDefault());
-        for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null)continue;String n=o.optString("number");LinearLayout c=card();add(c,title(n.isEmpty()?"Номер не передан":"+"+n,19));add(c,text(o.optString("reason")+"  •  "+f.format(new Date(o.optLong("time"))),13,MUTED));if(Rules.validNumber(n)){gap(c,8);button(c,"В белый список",false,()->addNumber("white","+"+n));button(c,"В чёрный список",false,()->addNumber("black","+"+n));}}
+        for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null)continue;String n=o.optString("number");if(!historyQuery.isEmpty()&&!n.contains(historyQuery)&&!o.optString("reason").toLowerCase(Locale.ROOT).contains(historyQuery.toLowerCase(Locale.ROOT)))continue;LinearLayout c=card();add(c,title(n.isEmpty()?"Номер не передан":"+"+n,19));add(c,text(o.optString("reason")+"  •  "+f.format(new Date(o.optLong("time")))+"  •  "+repeats.getOrDefault(n,1)+" в журнале",13,MUTED));if(Rules.validNumber(n)){gap(c,8);button(c,"В белый список",false,()->quickList("white",n));button(c,"В чёрный список",false,()->quickList("black",n));}}
         if(h.length()>0)button(body,"Очистить историю и счётчик",false,()->confirm("Удалить историю?",()->{Store.clear(this);render();}));
     }
     void settings(){
+        LinearLayout general=card();add(general,title("Приложение",19));toggle(general,"Светлая тема","","light",false);toggle(general,"Уведомления о блокировках","Без номера на экране блокировки","notifications",false);
+        button(general,"Диагностика защиты",false,this::diagnostics);
+        button(general,"Сохранить резервную копию",false,()->createFile(15,"application/json","AntiZvonok-backup.json"));
+        button(general,"Восстановить списки и настройки",false,()->openFile(16));
         LinearLayout c=card();add(c,title("Расписание",19));gap(c,12);toggle(c,"По расписанию","Все правила активны только в указанное время","scheduled",false);
         Rules.Config cfg=Store.config(this);button(c,"Начало: "+clock(cfg.start),false,()->pickTime("start",cfg.start));button(c,"Конец: "+clock(cfg.end),false,()->pickTime("end",cfg.end));add(c,text("Одинаковые начало и конец: круглосуточно.",13,MUTED));
         LinearLayout sim=card();add(sim,title("Две SIM-карты",19));add(sim,text("Общие правила для обеих SIM, если Android передаёт вызовы фильтру. Отдельная SIM в данных фильтра не гарантируется.",14,MUTED));
-        LinearLayout u=card();add(u,title("Обновления",19));add(u,text("Версия 1.0 • GitHub personalpro24-rgb",14,MUTED));gap(u,10);toggle(u,"Проверять при запуске","","autoUpdate",true);button(u,"Проверить обновления",true,()->checkUpdate(true));button(u,"Установить скачанное обновление",false,this::installUpdate);
-        LinearLayout privacy=card();add(privacy,title("Конфиденциальность",19));add(privacy,text("Номера, списки и история хранятся на телефоне. Интернет используется только для проверки и загрузки релизов. История содержит последние 500 заблокированных звонков.",14,MUTED));
+        LinearLayout u=card();add(u,title("Обновления",19));add(u,text("Версия 2.0 • GitHub personalpro24-rgb",14,MUTED));gap(u,10);toggle(u,"Проверять при запуске","","autoUpdate",true);button(u,"Проверить обновления",true,()->checkUpdate(true));button(u,"Установить скачанное обновление",false,this::installUpdate);
+        LinearLayout privacy=card();add(privacy,title("Конфиденциальность",19));add(privacy,text("Номера, списки и история хранятся на телефоне. Интернет используется для релизов и настроенной вами базы. Номера входящих звонков не передаются. История содержит последние 500 заблокированных звонков.",14,MUTED));
         gap(privacy,8);button(privacy,"Системная роль фильтра",false,this::requestRole);
     }
     String clock(int m){return String.format(Locale.ROOT,"%02d:%02d",m/60,m%60);}
     void pickTime(String key,int m){new TimePickerDialog(this,(v,h,min)->{Store.p(this).edit().putInt(key,h*60+min).apply();render();},m/60,m%60,true).show();}
     void confirm(String msg,Runnable r){new AlertDialog.Builder(this).setMessage(msg).setPositiveButton("Да",(d,w)->r.run()).setNegativeButton("Отмена",null).show();}
     void toast(String msg){Toast.makeText(this,msg,Toast.LENGTH_LONG).show();}
-    @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req==12&&result==RESULT_OK&&data!=null&&data.getData()!=null)importSpam(data.getData());render();}
-    void importSpam(Uri uri){
-        new Thread(()->{try(InputStream in=getContentResolver().openInputStream(uri);BufferedReader rd=new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8))){
-            Set<String> imported=new HashSet<>();String line;int rows=0,invalid=0;while((line=rd.readLine())!=null){if(++rows>100000||line.length()>4096)throw new IOException("Слишком большой файл");String raw=line.replace("\uFEFF","").split("[;,\t]",2)[0].trim().replace("\"","");String n=Rules.normalize(raw);if(raw.matches("[+0-9() .-]+")&&Rules.validNumber(n))imported.add(n);else invalid++;if(imported.size()>50000)throw new IOException("Лимит 50 000 номеров");}
-            final int skipped=invalid;runOnUiThread(()->{Set<String> all=Store.list(this,"spamNumbers");int before=all.size();all.addAll(imported);if(all.size()>50000){toast("Лимит 50 000 номеров");return;}Store.set(this,"spamNumbers",all);toast("Добавлено: "+(all.size()-before)+". Пропущено: "+skipped);render();});
-        }catch(Exception e){runOnUiThread(()->toast("Ошибка импорта: "+e.getMessage()));}}).start();
+    void pauseDialog(){String[] names={"15 минут","1 час","До завтра (00:00)"};new AlertDialog.Builder(this).setTitle("Пауза защиты").setItems(names,(d,i)->{Calendar end=Calendar.getInstance();if(i==2){end.add(Calendar.DAY_OF_YEAR,1);end.set(Calendar.HOUR_OF_DAY,0);end.set(Calendar.MINUTE,0);end.set(Calendar.SECOND,0);end.set(Calendar.MILLISECOND,0);}else end.add(Calendar.MINUTE,i==0?15:60);Store.p(this).edit().putLong("pauseUntil",end.getTimeInMillis()).apply();render();}).show();}
+    void quickList(String k,String n){Set<String> v=Store.list(this,k);if(v.size()>=NumberFile.LIMIT&&!v.contains(n)){toast("Лимит списка");return;}v.add(n);Store.set(this,k,v);String opposite=k.equals("white")?"black":"white";Set<String> other=Store.list(this,opposite);other.remove(n);Store.set(this,opposite,other);toast("Номер добавлен");render();}
+    void search(boolean history){EditText e=new EditText(this);e.setSingleLine();e.setText(history?historyQuery:listQuery);new AlertDialog.Builder(this).setTitle("Поиск").setView(e).setPositiveButton("Найти",(d,w)->{String q=e.getText().toString().trim();if(history)historyQuery=q;else listQuery=q.replaceAll("[^0-9]","");render();}).setNeutralButton("Сброс",(d,w)->{if(history)historyQuery="";else listQuery="";render();}).setNegativeButton("Отмена",null).show();}
+    void diagnostics(){long time=Store.p(this).getLong("lastScreened",0);String last=time==0?"Пока нет данных":new SimpleDateFormat("dd.MM.yyyy HH:mm:ss",Locale.getDefault()).format(new Date(time))+" — "+Store.p(this).getString("lastOutcome","");new AlertDialog.Builder(this).setTitle("Диагностика").setMessage("Роль фильтра: "+(role()?"выдана":"не выдана")+"\nКонтакты: "+(contacts()?"разрешены":"нет доступа")+"\nПоследняя обработка: "+last+"\nПосле перезагрузки Android сохраняет роль; разблокируйте телефон и проверьте контрольный звонок.").setPositiveButton("OK",null).show();}
+    void feedCard(){LinearLayout f=card();add(f,title("Обновляемая база",18));String url=Store.p(this).getString("feedUrl","");long when=Store.p(this).getLong("feedUpdated",0);add(f,text("Номеров: "+Store.list(this,"remoteSpam").size()+" • "+(when==0?"не обновлялась":new SimpleDateFormat("dd.MM.yyyy HH:mm",Locale.getDefault()).format(new Date(when))),13,MUTED));add(f,text(url.isEmpty()?"Поставщик не подключён. Укажите разрешённый прямой HTTPS TXT/CSV.":url,13,MUTED));String error=Store.p(this).getString("feedError","");if(!error.isEmpty())add(f,text(error,13,MUTED));button(f,"Настроить источник",false,()->{EditText e=new EditText(this);e.setSingleLine();e.setText(url);AlertDialog dialog=new AlertDialog.Builder(this).setTitle("HTTPS-источник базы").setView(e).setPositiveButton("Сохранить",null).setNegativeButton("Отмена",null).create();dialog.setOnShowListener(v->dialog.getButton(-1).setOnClickListener(b->{String u=e.getText().toString().trim();try{if(!u.isEmpty())SpamJob.url(u);if(!u.equals(url))Store.p(this).edit().putString("feedUrl",u).remove("remoteSpam").remove("feedUpdated").remove("feedError").apply();SpamJob.schedule(this);dialog.dismiss();render();}catch(Exception x){e.setError(x.getMessage());}}));dialog.show();});toggle(f,"Обновлять ежедневно","При доступе к сети; время выбирает Android","feedAuto",false);button(f,"Обновить сейчас",true,this::refreshFeed);}
+    void refreshFeed(){if(feedBusy)return;if(Store.p(this).getString("feedUrl","").isEmpty()){toast("Сначала укажи источник");return;}feedBusy=true;new Thread(()->{try{int n=SpamJob.refresh(this);runOnUiThread(()->{feedBusy=false;toast("Обновлено: "+n);render();});}catch(Exception e){Store.p(this).edit().putString("feedError","Не удалось обновить базу").apply();runOnUiThread(()->{feedBusy=false;toast("Ошибка обновления базы: "+e.getMessage());render();});}}).start();}
+    void openFile(int code){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,code);}
+    void createFile(int code,String type,String name){Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType(type);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(i,code);}
+    @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(result==RESULT_OK&&data!=null&&data.getData()!=null){Uri uri=data.getData();if(req==12)transfer(uri,req,ioList);if(req==14||req==15)transfer(uri,req,ioList);if(req==16)confirm("Заменить текущие настройки и списки из файла? История останется.",()->transfer(uri,req,ioList));}render();}
+    void transfer(Uri uri,int req,String key){
+        new Thread(()->{try{
+            String message;
+            if(req==14||req==15){String content=req==15?Store.backup(this).toString(2):String.join("\n",new TreeSet<>(Store.list(this,key)));try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("Файл недоступен");out.write(content.getBytes(StandardCharsets.UTF_8));}message="Файл сохранён";}
+            else{byte[] bytes;try(InputStream in=getContentResolver().openInputStream(uri)){bytes=NumberFile.read(in,8*1024*1024);}String raw=new String(bytes,StandardCharsets.UTF_8);if(req==16){Store.restore(this,new JSONObject(raw));message="Настройки и списки восстановлены";}else{NumberFile.Result imported=NumberFile.parse(new StringReader(raw),key.equals("prefixes"));Set<String> all=Store.list(this,key);int before=all.size();all.addAll(imported.numbers);if(all.size()>NumberFile.LIMIT)throw new IOException("Лимит 50 000");Store.set(this,key,all);message="Добавлено: "+(all.size()-before)+". Пропущено: "+imported.invalid;}}
+            String result=message;runOnUiThread(()->{toast(result);if(req==16)recreate();else render();});
+        }catch(Exception e){runOnUiThread(()->toast("Ошибка файла: "+e.getMessage()));}}).start();
     }
     void checkUpdate(boolean manual){
         if(updateBusy){if(manual)toast("Проверка уже выполняется");return;}updateBusy=true;

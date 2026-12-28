@@ -9,3 +9,5 @@ local.properties
 dist/
 
 test-out/
+signing-*.json
+baseline-*.apk

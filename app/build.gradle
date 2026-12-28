@@ -10,8 +10,8 @@ android {
         applicationId 'ru.personalpro24.antizvonok'
         minSdk 29
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '2.0'
     }
     signingConfigs {
         if (keyFile && keyPass && aliasName && aliasPass) {
@@ -31,9 +31,20 @@ android {
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-tasks.configureEach {
-    if (name == 'packageRelease') doFirst {
-        if (!keyFile || !keyPass || !aliasName || !aliasPass || !file(keyFile).isFile())
-            throw new GradleException('Release needs permanent signing key. Run Build-Local.ps1.')
-    }
+// Desktop 7.0.2 signs the unsigned release APK with the registered key after Gradle.
+// Build-Local.ps1 independently rejects unsigned APKs and verifies the certificate.
+tasks.register('verifyRules', JavaExec) {
+    dependsOn 'compileRulesChecks'
+    classpath = files(layout.buildDirectory.dir('rule-checks'))
+    mainClass = 'ru.personalpro24.antizvonok.RulesTest'
+    args layout.buildDirectory.file('test-results/rules/TEST-RulesTest.xml').get().asFile.absolutePath
 }
+tasks.register('compileRulesChecks', JavaCompile) {
+    source = files('src/main/java/ru/personalpro24/antizvonok/Rules.java', '../tests/RulesTest.java', 'src/main/java/ru/personalpro24/antizvonok/NumberFile.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('rule-checks')
+    options.encoding = 'UTF-8'
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
+}
+tasks.matching { it.name == 'testReleaseUnitTest' }.configureEach { dependsOn 'verifyRules' }

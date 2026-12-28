@@ -1,11 +1,7 @@
-Java rule engine: PASS 25 checks (compiled by JDK compiler and executed).
-All six Java application files: syntactic parser check (see actual log below).
-Manifest, style and vector icon: parsed XML.
-Full Android APK compilation, Android device and Windows scripts execution: not performed (SDK, Gradle and Windows not available in cloud workspace).
-GitHub repo check: connected identity personalpro24-rgb; proposed repository AntiZvonok-PRO returned 404; not created/published.
-Parsed app/src/main/java/ru/personalpro24/antizvonok/MainActivity.java
-Parsed app/src/main/java/ru/personalpro24/antizvonok/Rules.java
-Parsed app/src/main/java/ru/personalpro24/antizvonok/Store.java
-Parsed app/src/main/java/ru/personalpro24/antizvonok/ApkProvider.java
-Parsed app/src/main/java/ru/personalpro24/antizvonok/Updater.java
-Parsed app/src/main/java/ru/personalpro24/antizvonok/ScreeningService.java
+AntiZvonok PRO 2.0 — local source verification
+PASS: 39 deterministic checks (call rules, priority, pause, international numbers, number-file parser and size limit).
+PASS: Java syntax parsing (9 source files including tests).
+PASS: AndroidManifest and drawable/style XML parsing.
+NOT RUN: full Gradle Android build, on-device UI and call screening, Windows PowerShell registration and release.
+The workspace lacks Android SDK/Gradle. Build on Windows with original key and test the signed APK before release.
+The external spam provider is not configured by default. SIM-specific rules are not exposed because CallScreeningService does not reliably supply SIM information.

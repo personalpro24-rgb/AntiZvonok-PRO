@@ -12,6 +12,7 @@ final class Store {
         r.enabled=p.getBoolean("enabled",true); r.unknown=p.getBoolean("unknown",false);
         r.contactsFirst=p.getBoolean("contactsFirst",true); r.spam=p.getBoolean("spam",true);
         r.prefix=p.getBoolean("prefix",true); r.scheduled=p.getBoolean("scheduled",false);
+        r.foreign=p.getBoolean("foreign",false);r.paused=p.getLong("pauseUntil",0)>System.currentTimeMillis();r.remoteSpam=list(c,"remoteSpam");
         r.hidden=p.getBoolean("hidden",false); r.start=p.getInt("start",1320); r.end=p.getInt("end",420);
         r.white=list(c,"white");r.black=list(c,"black");r.prefixes=list(c,"prefixes");r.spamNumbers=list(c,"spamNumbers");return r;
     }
@@ -25,6 +26,26 @@ final class Store {
             arr.put(o);for(int i=0;i<Math.min(499,old.length());i++)arr.put(old.get(i));
             p(c).edit().putString("history",arr.toString()).putLong("total",p(c).getLong("total",0)+1).apply();
         }catch(Exception ignored){}
+    }
+    static synchronized void diagnostic(Context c,String status){
+        p(c).edit().putLong("lastScreened",System.currentTimeMillis()).putString("lastOutcome",status).apply();
+    }
+    static final String[] BOOL={"enabled","unknown","contactsFirst","spam","prefix","scheduled","hidden","foreign","notifications","autoUpdate","light"};
+    static final String[] LIST={"white","black","prefixes","spamNumbers"};
+    static JSONObject backup(Context c)throws JSONException {
+        JSONObject o=new JSONObject();o.put("format",1);SharedPreferences p=p(c);
+        for(String k:BOOL)o.put(k,p.getBoolean(k,Arrays.asList("enabled","contactsFirst","spam","prefix","autoUpdate").contains(k)));
+        o.put("start",p.getInt("start",1320));o.put("end",p.getInt("end",420));
+        for(String k:LIST)o.put(k,new JSONArray(new TreeSet<>(list(c,k))));
+        return o;
+    }
+    static void restore(Context c,JSONObject o)throws JSONException {
+        if(o.getInt("format")!=1)throw new JSONException("Неизвестный формат");
+        SharedPreferences.Editor e=p(c).edit();
+        for(String k:BOOL){if(o.has(k)){if(!(o.get(k) instanceof Boolean))throw new JSONException("Некорректная настройка");e.putBoolean(k,o.getBoolean(k));}}
+        for(String k:new String[]{"start","end"}){int n=o.getInt(k);if(n<0||n>=1440)throw new JSONException("Некорректное время");e.putInt(k,n);}
+        for(String k:LIST){JSONArray a=o.getJSONArray(k);if(a.length()>NumberFile.LIMIT)throw new JSONException("Слишком большой список");Set<String> v=new HashSet<>();for(int i=0;i<a.length();i++){String n=a.getString(i);if(!n.matches("[0-9]+")||!(k.equals("prefixes")?Rules.validPrefix(n):Rules.validNumber(n)))throw new JSONException("Некорректный номер");v.add(n);}e.putStringSet(k,v);}
+        e.apply();
     }
     static synchronized void clear(Context c){p(c).edit().remove("history").remove("total").apply();}
 }

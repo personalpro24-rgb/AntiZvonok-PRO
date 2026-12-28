@@ -32,12 +32,14 @@ final class Updater {
             byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>1000000)throw new IOException("Большой ответ");out.write(buf,0,n);}
             JSONObject j=new JSONObject(out.toString(StandardCharsets.UTF_8.name()));
             String v=j.getString("tag_name").replaceFirst("^[vV]","");
-            String local=c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName;
-            if(compare(v,local)<=0)return null;
-            JSONArray a=j.getJSONArray("assets");for(int i=0;i<a.length();i++){
+            PackageInfo installed=c.getPackageManager().getPackageInfo(c.getPackageName(),0);
+            String local=installed.versionName;
+            if(v.matches("build-[0-9]+")){if(Long.parseLong(v.substring(6))<=installed.getLongVersionCode())return null;v=j.optString("name",v);}
+            else if(compare(v,local)<=0)return null;
+            JSONArray a=j.getJSONArray("assets");Release single=null;int candidates=0;for(int i=0;i<a.length();i++){
                 JSONObject o=a.getJSONObject(i);String name=o.optString("name");String url=o.optString("browser_download_url");
-                if(name.equals("AntiZvonok-PRO.apk")&&url.startsWith("https://github.com/"+REPO+"/releases/download/"))return new Release(v,url);
-            }throw new IOException("APK в релизе отсутствует");
+                if(name.toLowerCase(Locale.ROOT).endsWith(".apk")&&url.startsWith("https://github.com/"+REPO+"/releases/download/")){if(name.equals("AntiZvonok-PRO.apk"))return new Release(v,url);single=new Release(v,url);candidates++;}
+            }if(candidates==1)return single;throw new IOException("APK не найден или в релизе несколько вариантов");
         }finally{h.disconnect();}
     }
     static int compare(String a,String b)throws IOException{

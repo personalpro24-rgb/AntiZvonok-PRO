@@ -3,7 +3,7 @@ import java.util.*;
 public class RulesTest {
     static int count=0;
     static void eq(Object expected,Object actual){count++;if(!Objects.equals(expected,actual))throw new AssertionError("Expected "+expected+" got "+actual);}
-    public static void main(String[] args){
+    public static void main(String[] args) throws Exception {
         Rules.Config c=new Rules.Config();String n="79991234567";
         eq(n,Rules.normalize("8 (999) 123-45-67"));eq(n,Rules.normalize("+7 999 123 45 67"));
         eq(n,Rules.normalize("9991234567"));eq(n,Rules.normalize("0079991234567"));
@@ -20,6 +20,17 @@ public class RulesTest {
         c.enabled=false;eq(null,Rules.blockReason(c,n,Rules.Contact.NO,0));c.enabled=true;c.unknown=true;eq(null,Rules.blockReason(c,"112",Rules.Contact.NO,0));
         c.hidden=true;eq("Номер не передан",Rules.blockReason(c,"",Rules.Contact.NO,0));c.hidden=false;eq(null,Rules.blockReason(c,"",Rules.Contact.NO,0));
         eq(false,Rules.validPrefix("7"));eq(false,Rules.validNumber("123"));
-        System.out.println("PASS: "+count+" rule checks");
+        c=new Rules.Config();c.paused=true;c.black=Set.of(n);eq(null,Rules.blockReason(c,n,Rules.Contact.NO,0));c.paused=false;
+        c.foreign=true;eq("Номер вне зоны +7",Rules.blockReason(c,"442012345678",Rules.Contact.NO,0));eq(null,Rules.blockReason(c,"442012345678",Rules.Contact.YES,0));eq(null,Rules.blockReason(c,"77001234567",Rules.Contact.NO,0));
+        eq("86123456789",Rules.normalize("+86 123456789"));eq("86123456789",Rules.normalize("0086123456789"));
+        eq(null,Rules.blockReason(c,"442012345678",Rules.Contact.NO,0,false));
+        c.foreign=false;c.remoteSpam=Set.of("442012345678");eq("Локальная база спама",Rules.blockReason(c,"442012345678",Rules.Contact.NO,0));
+        c.prefixes=Set.of("442","44201");c.spam=false;eq("Префикс +44201",Rules.blockReason(c,"442012345678",Rules.Contact.NO,0));
+        NumberFile.Result r=NumberFile.parse(new java.io.StringReader("phone;type\n+7 999 123 45 67;spam\n89991234567\nwrong\n"),false);
+        eq(Set.of(n),r.numbers);eq(2,r.invalid);
+        r=NumberFile.parse(new java.io.StringReader("+7495\n+7\n"),true);eq(Set.of("7495"),r.numbers);eq(1,r.invalid);
+        try{NumberFile.read(new java.io.ByteArrayInputStream(new byte[11]),10);throw new AssertionError("Expected limit");}catch(java.io.IOException expected){count++;}
+        System.out.println("PASS: "+count+" rule and file checks");
+        if(args.length>0){java.nio.file.Path report=java.nio.file.Path.of(args[0]);java.nio.file.Files.createDirectories(report.getParent());java.nio.file.Files.writeString(report,"<testsuite name=\"RulesTest\" tests=\""+count+"\" failures=\"0\" errors=\"0\" skipped=\"0\"></testsuite>");}
     }
 }
