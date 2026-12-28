@@ -52,8 +52,13 @@ public final class ScreeningService extends CallScreeningService {
         try{
             respondToCall(d,new CallResponse.Builder().setDisallowCall(block).setRejectCall(block)
                 .setSkipCallLog(false).setSkipNotification(block).build());
-            WORKERS.execute(()->{Store.diagnostic(this,outcome);if(block){Store.log(this,number,reason);notifyBlocked(number,reason);}});
+            WORKERS.execute(()->{Store.diagnostic(this,outcome);if(block){Store.log(this,number,reason);notifyBlocked(number,reason);}CallerLookup.request(this,number,label->notifyCaller(label));});
         }catch(Exception ignored){WORKERS.execute(()->Store.diagnostic(this,"Ошибка ответа Android: результат неизвестен"));}
+    }
+    private void notifyCaller(String label){
+        if(!Store.p(this).getBoolean("callerLookup",false))return;
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;
+        try{NotificationManager m=getSystemService(NotificationManager.class);if(m==null)return;m.createNotificationChannel(new NotificationChannel("caller_lookup","Определитель номера",NotificationManager.IMPORTANCE_HIGH));m.notify(248122,new Notification.Builder(this,"caller_lookup").setSmallIcon(android.R.drawable.ic_menu_call).setContentTitle("Определитель номера").setContentText(label).setStyle(new Notification.BigTextStyle().bigText(label)).setVisibility(Notification.VISIBILITY_PRIVATE).setTimeoutAfter(20000).setAutoCancel(true).build());}catch(Exception ignored){}
     }
     private void notifyBlocked(String number,String reason){
         if(!Store.p(this).getBoolean("notifications",false))return;
