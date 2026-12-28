@@ -44,6 +44,14 @@ public class RulesTest {
         for(String bad:new String[]{"", "phone\n", "prefix\n+7495", "phone\n<html>", "phone\n+79991234567\ninvalid", "7123456789", "+7123456789"}){
             try{NumberFile.parseFeed(new java.io.StringReader(bad));throw new AssertionError("Invalid feed accepted");}catch(java.io.IOException expected){count++;}
         }
+        c=new Rules.Config();c.repeat=true;c.repeated=Set.of(n);
+        eq("Повторный нежелательный звонок",Rules.blockReason(c,n,Rules.Contact.NO,0));
+        eq(null,Rules.blockReason(c,n,Rules.Contact.YES,0));
+        eq(null,Rules.blockReason(c,n,Rules.Contact.UNAVAILABLE,0));
+        c.white=Set.of(n);eq(null,Rules.blockReason(c,n,Rules.Contact.NO,0));c.white=Set.of();
+        c.repeat=false;eq(null,Rules.blockReason(c,n,Rules.Contact.NO,0));
+        c.repeat=true;c.paused=true;eq(null,Rules.blockReason(c,n,Rules.Contact.NO,0));c.paused=false;
+        c.repeated=Set.of();eq(null,Rules.blockReason(c,n,Rules.Contact.NO,0));
         System.out.println("PASS: "+count+" rule and file checks");
         if(args.length>0){java.nio.file.Path report=java.nio.file.Path.of(args[0]);java.nio.file.Files.createDirectories(report.getParent());java.nio.file.Files.writeString(report,"<testsuite name=\"RulesTest\" tests=\""+count+"\" failures=\"0\" errors=\"0\" skipped=\"0\"></testsuite>");}
     }

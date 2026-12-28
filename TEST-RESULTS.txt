@@ -1,6 +1,8 @@
-AntiZvonok PRO 2.3 — source checks
-PASS: 55 deterministic rule and file checks (Java 21 compiler, Java 17-compatible source).
-PASS: Java 17 syntax parsing of changed Java files and tests.
-NOT RUN: full Gradle Android build, on-device UI and call screening, real external provider network and release.
-No default spam feed is configured. No invented spam numbers are distributed.
-Run release build and the integrated rule checks on Windows, then test installed APK before publication.
+AntiZvonok PRO 2.4 — source checks after compilation fix
+PASS: 62 deterministic rule and file checks (Java 21 compiler, Java 17 source and target).
+PASS: Java 17 syntax parsing of all 10 Java files including tests.
+Fixed local-variable naming collision in MainActivity.home().
+Additional source changes: caller lookup skips known contacts and contacts with unavailable permission; privacy text updated.
+NOT RUN: full Gradle Android build, on-device UI and call screening, external provider network and release.
+No default spam feed or caller lookup provider is configured.
+Run release build and integrated rule checks on Windows, then test installed APK before publication.
