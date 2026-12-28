@@ -30,20 +30,31 @@ public final class Rules {
         if(start==end)return true;
         return start<end ? minute>=start && minute<end : minute>=start || minute<end;
     }
-    // null means allow. Explicit white always wins; explicit black overrides contacts.
+    public static final class Decision {
+        public final boolean blocked; public final String reason;
+        Decision(boolean blocked,String reason){this.blocked=blocked;this.reason=reason;}
+    }
+    private static Decision allow(String reason){return new Decision(false,reason);}
+    private static Decision block(String reason){return new Decision(true,reason);}
     public static String blockReason(Config c,String number, Contact contact,int minute){return blockReason(c,number,contact,minute,true);}
     public static String blockReason(Config c,String number, Contact contact,int minute,boolean internationalKnown){
-        if(!c.enabled || c.paused || c.scheduled && !inWindow(minute,c.start,c.end))return null;
-        if(number.isEmpty())return c.hidden ? "Номер не передан" : null;
-        if(c.white.contains(number))return null;
-        // Never block short numbers via general rules; explicit lists accept >=5 digits.
-        if(!validNumber(number))return null;
-        if(c.black.contains(number))return "Чёрный список";
-        if(c.contactsFirst && contact!=Contact.NO)return null;
-        if(c.spam && (c.spamNumbers.contains(number)||c.remoteSpam.contains(number)))return "Локальная база спама";
-        if(c.foreign && internationalKnown && number.length()>=10 && !number.startsWith("7"))return "Номер вне зоны +7";
-        if(c.prefix){String longest="";for(String p:c.prefixes)if(number.startsWith(p)&&p.length()>longest.length())longest=p;if(!longest.isEmpty())return "Префикс +"+longest;}
-        if(c.unknown && contact==Contact.NO)return "Не в контактах";
-        return null;
+        Decision d=evaluate(c,number,contact,minute,internationalKnown);
+        return d.blocked?d.reason:null;
+    }
+    public static Decision evaluate(Config c,String number,Contact contact,int minute,boolean internationalKnown){
+        if(!c.enabled)return allow("Защита выключена");
+        if(c.paused)return allow("Защита на паузе");
+        if(c.scheduled && !inWindow(minute,c.start,c.end))return allow("Вне расписания");
+        if(number.isEmpty())return c.hidden ? block("Номер не передан") : allow("Правило скрытых номеров выключено");
+        if(c.white.contains(number))return allow("Белый список");
+        if(!validNumber(number))return allow("Короткий или некорректный номер");
+        if(c.black.contains(number))return block("Чёрный список");
+        if(c.contactsFirst && contact!=Contact.NO)return allow(contact==Contact.YES?"Номер в контактах":"Контакты недоступны: безопасный пропуск");
+        if(c.spam && c.spamNumbers.contains(number))return block("Локальная база спама");
+        if(c.spam && c.remoteSpam.contains(number))return block("Обновляемая база спама");
+        if(c.foreign && internationalKnown && number.length()>=10 && !number.startsWith("7"))return block("Номер вне зоны +7");
+        if(c.prefix){String longest="";for(String p:c.prefixes)if(number.startsWith(p)&&p.length()>longest.length())longest=p;if(!longest.isEmpty())return block("Префикс +"+longest);}
+        if(c.unknown && contact==Contact.NO)return block("Не в контактах");
+        return allow(c.unknown&&contact==Contact.UNAVAILABLE?"Контакты недоступны: правило не применено":"Нет совпадения с активными правилами");
     }
 }

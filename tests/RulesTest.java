@@ -24,12 +24,26 @@ public class RulesTest {
         c.foreign=true;eq("Номер вне зоны +7",Rules.blockReason(c,"442012345678",Rules.Contact.NO,0));eq(null,Rules.blockReason(c,"442012345678",Rules.Contact.YES,0));eq(null,Rules.blockReason(c,"77001234567",Rules.Contact.NO,0));
         eq("86123456789",Rules.normalize("+86 123456789"));eq("86123456789",Rules.normalize("0086123456789"));
         eq(null,Rules.blockReason(c,"442012345678",Rules.Contact.NO,0,false));
-        c.foreign=false;c.remoteSpam=Set.of("442012345678");eq("Локальная база спама",Rules.blockReason(c,"442012345678",Rules.Contact.NO,0));
+        c.foreign=false;c.remoteSpam=Set.of("442012345678");eq("Обновляемая база спама",Rules.blockReason(c,"442012345678",Rules.Contact.NO,0));
         c.prefixes=Set.of("442","44201");c.spam=false;eq("Префикс +44201",Rules.blockReason(c,"442012345678",Rules.Contact.NO,0));
         NumberFile.Result r=NumberFile.parse(new java.io.StringReader("phone;type\n+7 999 123 45 67;spam\n89991234567\nwrong\n"),false);
         eq(Set.of(n),r.numbers);eq(2,r.invalid);
         r=NumberFile.parse(new java.io.StringReader("+7495\n+7\n"),true);eq(Set.of("7495"),r.numbers);eq(1,r.invalid);
         try{NumberFile.read(new java.io.ByteArrayInputStream(new byte[11]),10);throw new AssertionError("Expected limit");}catch(java.io.IOException expected){count++;}
+        c=new Rules.Config();c.remoteSpam=Set.of(n);
+        eq("Обновляемая база спама",Rules.evaluate(c,n,Rules.Contact.NO,0,true).reason);
+        eq(true,Rules.evaluate(c,n,Rules.Contact.NO,0,true).blocked);
+        eq("Номер в контактах",Rules.evaluate(c,n,Rules.Contact.YES,0,true).reason);
+        eq("Контакты недоступны: безопасный пропуск",Rules.evaluate(c,n,Rules.Contact.UNAVAILABLE,0,true).reason);
+        c.white=Set.of(n);c.black=Set.of(n);eq("Белый список",Rules.evaluate(c,n,Rules.Contact.NO,0,true).reason);
+        c.paused=true;eq("Защита на паузе",Rules.evaluate(c,n,Rules.Contact.NO,0,true).reason);c.paused=false;
+        c.enabled=false;eq("Защита выключена",Rules.evaluate(c,n,Rules.Contact.NO,0,true).reason);
+        c.enabled=true;c.scheduled=true;eq("Вне расписания",Rules.evaluate(c,n,Rules.Contact.NO,700,true).reason);
+        r=NumberFile.parseFeed(new java.io.StringReader("# test fixture only\nphone;category\n+7 999 123 45 67;spam\n89991234567\n+442012345678\n"));
+        eq(Set.of(n,"442012345678"),r.numbers);
+        for(String bad:new String[]{"", "phone\n", "prefix\n+7495", "phone\n<html>", "phone\n+79991234567\ninvalid", "7123456789", "+7123456789"}){
+            try{NumberFile.parseFeed(new java.io.StringReader(bad));throw new AssertionError("Invalid feed accepted");}catch(java.io.IOException expected){count++;}
+        }
         System.out.println("PASS: "+count+" rule and file checks");
         if(args.length>0){java.nio.file.Path report=java.nio.file.Path.of(args[0]);java.nio.file.Files.createDirectories(report.getParent());java.nio.file.Files.writeString(report,"<testsuite name=\"RulesTest\" tests=\""+count+"\" failures=\"0\" errors=\"0\" skipped=\"0\"></testsuite>");}
     }

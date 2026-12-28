@@ -23,7 +23,7 @@ final class Updater {
             URL url=new URL(address);if(!trustedHost(url.getHost().toLowerCase(Locale.ROOT)))throw new IOException("Недоверенный адрес");
             HttpURLConnection h=connect(address);int code=h.getResponseCode();
             if(code>=300&&code<400){String loc=h.getHeaderField("Location");h.disconnect();if(loc==null)throw new IOException("Нет адреса перенаправления");address=new URL(url,loc).toString();continue;}
-            if(code!=200){h.disconnect();throw new IOException("GitHub HTTP "+code);}return h;
+            if(code!=200){h.disconnect();if(code==404)throw new IOException("Нет опубликованного релиза (GitHub 404)");if(code==403||code==429)throw new IOException("GitHub ограничил запросы. Повтори позже ("+code+")");throw new IOException("GitHub HTTP "+code);}return h;
         }throw new IOException("Слишком много перенаправлений");
     }
     static Release check(Context c)throws Exception{

@@ -24,7 +24,7 @@ public final class MainActivity extends Activity {
     private String historyQuery="",listQuery="",ioList="spamNumbers"; private boolean feedBusy=false;
     private ScrollView currentScroll; private LinearLayout body; private String tab="Защита"; private String listTab="black";
     private boolean updateBusy=false, autoChecked=false;
-    @Override public void onCreate(Bundle b){if(Store.p(this).getBoolean("light",false))setTheme(R.style.LightTheme);super.onCreate(b);if(b!=null){tab=b.getString("tab","Защита");listTab=b.getString("listTab","black");autoChecked=b.getBoolean("autoChecked");}render();}
+    @Override public void onCreate(Bundle b){if(Store.p(this).getBoolean("light",false))setTheme(R.style.LightTheme);super.onCreate(b);SpamJob.schedule(this);if(b!=null){tab=b.getString("tab","Защита");listTab=b.getString("listTab","black");autoChecked=b.getBoolean("autoChecked");}render();}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("tab",tab);b.putString("listTab",listTab);b.putBoolean("autoChecked",autoChecked);}
     @Override public void onResume(){super.onResume();render();if(!autoChecked && Store.p(this).getBoolean("autoUpdate",true)){autoChecked=true;checkUpdate(false);}}
     int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
@@ -86,13 +86,14 @@ public final class MainActivity extends Activity {
         toggle(rules,"Блокировка по префиксам","По начальным цифрам номера","prefix",true);
         toggle(rules,"Номера вне +7","Только явный международный префикс; зона +7 включает РФ и Казахстан","foreign",false);
         toggle(rules,"Номер не передан","Только если Android передаст такой вызов","hidden",false);
+        button(rules,"Проверить номер",false,this::testNumber);
         button(rules,"Скрытые номера — системная настройка",false,()->new AlertDialog.Builder(this).setTitle("Скрытые номера").setMessage("Android обычно не передаёт скрытые вызовы стороннему фильтру. На Samsung открой Телефон → ⋮ → Настройки → Блокировка номеров → Блокировать вызовы с неизвестных/скрытых номеров (название зависит от версии One UI).").setPositiveButton("Открыть Телефон",(d,w)->{try{startActivity(new Intent(Intent.ACTION_DIAL));}catch(Exception e){toast("Открой приложение Телефон");}}).setNegativeButton("Закрыть",null).show());
     }
     void lists(){
         String[][] options={{"black","Чёрный список"},{"white","Белый список"},{"prefixes","Префиксы"},{"spamNumbers","База спама"}};
         LinearLayout choose=card();for(String[] option:options){String k=option[0];button(choose,option[1]+"  ·  "+Store.list(this,k).size(),listTab.equals(k),()->{listTab=k;listQuery="";render();});}
         LinearLayout c=card();String key=listTab;Set<String> values=Store.list(this,key);add(c,title(key.equals("black")?"Чёрный список":key.equals("white")?"Белый список":key.equals("prefixes")?"Префиксы":"Локальная база спама",19));gap(c,8);
-        if(key.equals("spamNumbers"))add(c,text("Проверяются только импортированные номера. Источник и актуальность определяет владелец списка.",14,MUTED));
+        if(key.equals("spamNumbers"))add(c,text("Локальные номера добавляются вручную или из файла. Обновляемая база подключается отдельно.",14,MUTED));
         if(key.equals("prefixes"))add(c,text("Минимум 3 цифры. Например +7495. Это заблокирует весь указанный диапазон.",14,MUTED));
         gap(c,8);button(c,key.equals("prefixes")?"Добавить префикс":"Добавить номер",true,()->addNumber(key,""));
         button(c,"Импорт TXT / CSV",false,()->{ioList=key;openFile(12);});
@@ -115,7 +116,7 @@ public final class MainActivity extends Activity {
     }
     void settings(){
         LinearLayout general=card();add(general,title("Приложение",19));toggle(general,"Светлая тема","","light",false);toggle(general,"Уведомления о блокировках","Без номера на экране блокировки","notifications",false);
-        add(general,text("Фильтр: "+(role()?"назначен":"не назначен")+" • Контакты: "+(contacts()?"разрешены":"нет доступа"),13,MUTED));gap(general,8);button(general,"Диагностика защиты",false,this::diagnostics);
+        add(general,text("Фильтр: "+(role()?"назначен":"не назначен")+" • Контакты: "+(contacts()?"разрешены":"нет доступа"),13,MUTED));gap(general,8);button(general,"Диагностика защиты",false,this::diagnostics);button(general,"Проверить номер",false,this::testNumber);
         button(general,"Сохранить резервную копию",false,()->createFile(15,"application/json","AntiZvonok-backup.json"));
         button(general,"Восстановить списки и настройки",false,()->openFile(16));
         LinearLayout c=card();add(c,title("Расписание",19));gap(c,12);toggle(c,"По расписанию","Все правила активны только в указанное время","scheduled",false);
@@ -134,9 +135,54 @@ public final class MainActivity extends Activity {
     void pauseDialog(){String[] names={"15 минут","1 час","До завтра (00:00)"};new AlertDialog.Builder(this).setTitle("Пауза защиты").setItems(names,(d,i)->{Calendar end=Calendar.getInstance();if(i==2){end.add(Calendar.DAY_OF_YEAR,1);end.set(Calendar.HOUR_OF_DAY,0);end.set(Calendar.MINUTE,0);end.set(Calendar.SECOND,0);end.set(Calendar.MILLISECOND,0);}else end.add(Calendar.MINUTE,i==0?15:60);Store.p(this).edit().putLong("pauseUntil",end.getTimeInMillis()).apply();render();}).show();}
     void quickList(String k,String n){Set<String> v=Store.list(this,k);if(v.size()>=NumberFile.LIMIT&&!v.contains(n)){toast("Лимит списка");return;}v.add(n);Store.set(this,k,v);String opposite=k.equals("white")?"black":"white";Set<String> other=Store.list(this,opposite);other.remove(n);Store.set(this,opposite,other);toast("Номер добавлен");render();}
     void search(boolean history){EditText e=new EditText(this);e.setSingleLine();e.setText(history?historyQuery:listQuery);new AlertDialog.Builder(this).setTitle("Поиск").setView(e).setPositiveButton("Найти",(d,w)->{String q=e.getText().toString().trim();if(history)historyQuery=q;else listQuery=q.replaceAll("[^0-9]","");render();}).setNeutralButton("Сброс",(d,w)->{if(history)historyQuery="";else listQuery="";render();}).setNegativeButton("Отмена",null).show();}
-    void diagnostics(){long time=Store.p(this).getLong("lastScreened",0);String last=time==0?"Пока нет данных":new SimpleDateFormat("dd.MM.yyyy HH:mm:ss",Locale.getDefault()).format(new Date(time))+" — "+Store.p(this).getString("lastOutcome","");new AlertDialog.Builder(this).setTitle("Диагностика").setMessage("Роль фильтра: "+(role()?"выдана":"не выдана")+"\nКонтакты: "+(contacts()?"разрешены":"нет доступа")+"\nПоследняя обработка: "+last+"\nПосле перезагрузки Android сохраняет роль; разблокируйте телефон и проверьте контрольный звонок.").setPositiveButton("OK",null).show();}
-    void feedCard(){LinearLayout f=card();add(f,title("Обновляемая база",18));String url=Store.p(this).getString("feedUrl","");long when=Store.p(this).getLong("feedUpdated",0);add(f,text("Номеров: "+Store.list(this,"remoteSpam").size()+" • "+(when==0?"не обновлялась":new SimpleDateFormat("dd.MM.yyyy HH:mm",Locale.getDefault()).format(new Date(when))),13,MUTED));add(f,text(url.isEmpty()?"Поставщик не подключён. Укажите разрешённый прямой HTTPS TXT/CSV.":url,13,MUTED));String error=Store.p(this).getString("feedError","");if(!error.isEmpty())add(f,text(error,13,MUTED));button(f,"Настроить источник",false,()->{EditText e=new EditText(this);e.setSingleLine();e.setText(url);AlertDialog dialog=new AlertDialog.Builder(this).setTitle("HTTPS-источник базы").setView(e).setPositiveButton("Сохранить",null).setNegativeButton("Отмена",null).create();dialog.setOnShowListener(v->dialog.getButton(-1).setOnClickListener(b->{String u=e.getText().toString().trim();try{if(!u.isEmpty())SpamJob.url(u);if(!u.equals(url))Store.p(this).edit().putString("feedUrl",u).remove("remoteSpam").remove("feedUpdated").remove("feedError").apply();SpamJob.schedule(this);dialog.dismiss();render();}catch(Exception x){e.setError(x.getMessage());}}));dialog.show();});toggle(f,"Обновлять ежедневно","При доступе к сети; время выбирает Android","feedAuto",false);button(f,feedBusy?"Обновление базы…":"Обновить сейчас",true,this::refreshFeed);if(!url.isEmpty())button(f,"Отключить внешний источник",false,()->confirm("Отключить источник и удалить только загруженную базу?",()->{Store.p(this).edit().remove("feedUrl").remove("remoteSpam").remove("feedUpdated").remove("feedError").putBoolean("feedAuto",false).apply();SpamJob.schedule(this);render();}));}
-    void refreshFeed(){if(feedBusy)return;if(Store.p(this).getString("feedUrl","").isEmpty()){toast("Сначала укажи источник");return;}feedBusy=true;render();new Thread(()->{try{int n=SpamJob.refresh(this);runOnUiThread(()->{feedBusy=false;toast("Обновлено: "+n);render();});}catch(Exception e){Store.p(this).edit().putString("feedError","Не удалось обновить базу").apply();runOnUiThread(()->{feedBusy=false;toast("Ошибка обновления базы: "+e.getMessage());render();});}}).start();}
+    void diagnostics(){
+        long time=Store.p(this).getLong("lastScreened",0);String last=time==0?"Пока нет данных":dateLabel(time)+" — "+Store.p(this).getString("lastOutcome","");
+        Rules.Config c=Store.config(this);
+        new AlertDialog.Builder(this).setTitle("Диагностика")
+            .setMessage("Роль фильтра: "+(role()?"выдана":"не выдана")+"\nКонтакты: "+(contacts()?"разрешены":"нет доступа")+"\nЗащита: "+(c.enabled?"включена":"выключена")+(c.paused?" (пауза)":"")+"\nЛокальная база: "+c.spamNumbers.size()+"\nЗагруженная база: "+c.remoteSpam.size()+"\nПоследняя обработка: "+last+"\nПроверка реального входящего звонка выполняется отдельно.")
+            .setPositiveButton("OK",null).setNeutralButton("Проверить номер",(d,w)->testNumber()).show();
+    }
+    void testNumber(){
+        EditText e=new EditText(this);e.setSingleLine();e.setInputType(android.text.InputType.TYPE_CLASS_PHONE);e.setHint("+7 …");
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("Проверка номера").setMessage("Проверка действующих правил без звонка. Номер никуда не отправляется.").setView(e).setPositiveButton("Проверить",null).setNegativeButton("Отмена",null).create();
+        d.setOnShowListener(v->d.getButton(-1).setOnClickListener(b->{
+            String raw=e.getText().toString().trim();String number=Rules.normalize(raw);
+            if(!raw.matches("[+0-9() .-]+")||!Rules.validNumber(number)){e.setError("Укажи корректный номер");return;}
+            d.dismiss();
+            new Thread(()->{
+                Rules.Config c=Store.config(this);
+                Calendar now=Calendar.getInstance();Rules.Contact ct=ScreeningService.contact(this,raw);
+                Rules.Decision decision=Rules.evaluate(c,number,ct,now.get(Calendar.HOUR_OF_DAY)*60+now.get(Calendar.MINUTE),raw.startsWith("+")||raw.startsWith("00"));
+                String message="+"+number+"\n"+(decision.blocked?"Будет заблокирован: ":"Будет разрешён: ")+decision.reason+"\n\nКонтакты: "+(ct==Rules.Contact.YES?"найден":ct==Rules.Contact.NO?"не найден":"недоступны")+"\nБелый список: "+(c.white.contains(number)?"найден":"нет")+"\nЧёрный список: "+(c.black.contains(number)?"найден":"нет")+"\nЛокальная база: "+(c.spamNumbers.contains(number)?"найден":"не найден")+"\nОбновляемая база: "+(c.remoteSpam.contains(number)?"найден":"не найден");
+                runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Результат проверки").setMessage(message+(!role()?"\n\nВнимание: роль фильтра не назначена. Реальные звонки не блокируются.":"")).setPositiveButton("OK",null).show();});
+            }).start();
+        }));d.show();
+    }
+    void feedCard(){
+        LinearLayout f=card();add(f,title("Обновляемая база",18));
+        String url=Store.p(this).getString("feedUrl","");long when=Store.p(this).getLong("feedUpdated",0),attempt=Store.p(this).getLong("feedAttempt",0);
+        add(f,text("Номеров: "+Store.list(this,"remoteSpam").size()+" • Проверена: "+dateLabel(when),13,MUTED));
+        add(f,text("Последняя попытка: "+dateLabel(attempt),13,MUTED));
+        add(f,text(url.isEmpty()?"Поставщик не подключён. Укажите разрешённый HTTPS TXT/CSV.":"Источник: "+Uri.parse(url).getHost(),13,MUTED));
+        String error=Store.p(this).getString("feedError","");if(!error.isEmpty())add(f,text(error,13,MUTED));
+        button(f,"Настроить источник",false,()->{
+            EditText e=new EditText(this);e.setSingleLine();e.setText(url);
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("HTTPS-источник базы").setMessage("Используй только доверенный список полных номеров, разрешённый поставщиком. Замена адреса очищает старую внешнюю базу. Локальный список не изменяется.").setView(e).setPositiveButton("Сохранить",null).setNegativeButton("Отмена",null).create();
+            dialog.setOnShowListener(v->dialog.getButton(-1).setOnClickListener(b->{String u=e.getText().toString().trim();try{if(!u.isEmpty())SpamJob.url(u);SpamJob.setSource(this,u);dialog.dismiss();render();}catch(Exception x){e.setError(x.getMessage());}}));dialog.show();
+        });
+        if(!url.isEmpty()){
+            toggle(f,"Обновлять ежедневно","При доступе к сети; время выбирает Android","feedAuto",false);
+            button(f,feedBusy?"Обновление базы…":"Обновить сейчас",true,this::refreshFeed);
+            button(f,"Отключить внешний источник",false,()->confirm("Отключить источник и удалить только загруженную базу?",()->{SpamJob.setSource(this,"");render();}));
+        }
+    }
+    void refreshFeed(){
+        if(feedBusy)return;if(Store.p(this).getString("feedUrl","").isEmpty()){toast("Сначала укажи источник");return;}
+        feedBusy=true;render();new Thread(()->{
+            try{int n=SpamJob.refresh(this);runOnUiThread(()->{feedBusy=false;if(!isFinishing()&&!isDestroyed()){toast("База проверена: "+n+" номеров");render();}});}
+            catch(Exception e){runOnUiThread(()->{feedBusy=false;if(!isFinishing()&&!isDestroyed()){toast("Ошибка обновления: "+SpamJob.errorText(e));render();}});}
+        }).start();
+    }
     void openFile(int code){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,code);}
     void createFile(int code,String type,String name){Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType(type);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(i,code);}
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(result==RESULT_OK&&data!=null&&data.getData()!=null){Uri uri=data.getData();if(req==12)transfer(uri,req,ioList);if(req==14||req==15)transfer(uri,req,ioList);if(req==16)confirm("Заменить текущие настройки и списки из файла? История останется.",()->transfer(uri,req,ioList));}render();}
@@ -150,11 +196,11 @@ public final class MainActivity extends Activity {
     }
     void checkUpdate(boolean manual){
         if(updateBusy){if(manual)toast("Проверка уже выполняется");return;}updateBusy=true;
-        new Thread(()->{try{Updater.Release r=Updater.check(this);runOnUiThread(()->{updateBusy=false;if(isFinishing()||isDestroyed())return;Store.p(this).edit().putLong("updateCheckedAt",System.currentTimeMillis()).putString("updateStatus",r==null?"Установлена последняя версия":"Доступна версия "+r.version).apply();render();if(r==null){if(manual)toast("Установлена последняя версия");}else new AlertDialog.Builder(this).setTitle("Доступна версия "+r.version).setMessage("Скачать и проверить подпись APK?").setPositiveButton("Скачать",(d,w)->download(r)).setNegativeButton("Позже",null).show();});}catch(Exception e){runOnUiThread(()->{updateBusy=false;if(isFinishing()||isDestroyed())return;Store.p(this).edit().putString("updateStatus","Ошибка проверки: "+e.getMessage()).apply();render();if(manual)toast("Не удалось проверить релиз: "+e.getMessage());});}}).start();
+        new Thread(()->{try{Updater.Release r=Updater.check(this);runOnUiThread(()->{updateBusy=false;if(isFinishing()||isDestroyed())return;Store.p(this).edit().putLong("updateCheckedAt",System.currentTimeMillis()).putString("updateStatus",r==null?"Установлена последняя версия":"Доступна версия "+r.version).apply();render();if(r==null){if(manual)toast("Установлена последняя версия");}else new AlertDialog.Builder(this).setTitle("Доступна версия "+r.version).setMessage("Скачать и проверить подпись APK?").setPositiveButton("Скачать",(d,w)->download(r)).setNegativeButton("Позже",null).show();});}catch(Exception e){runOnUiThread(()->{updateBusy=false;if(isFinishing()||isDestroyed())return;Store.p(this).edit().putLong("updateCheckedAt",System.currentTimeMillis()).putString("updateStatus","Ошибка проверки: "+e.getMessage()).apply();render();if(manual)toast("Не удалось проверить релиз: "+e.getMessage());});}}).start();
     }
     void download(Updater.Release r){
         if(updateBusy)return;updateBusy=true;ProgressDialog d=new ProgressDialog(this);d.setMessage("Скачивание и проверка подписи…");d.setCancelable(false);d.show();
-        new Thread(()->{try{Updater.download(this,r);runOnUiThread(()->{updateBusy=false;d.dismiss();if(isFinishing()||isDestroyed())return;render();installUpdate();});}catch(Exception e){runOnUiThread(()->{updateBusy=false;d.dismiss();toast("Ошибка обновления: "+e.getMessage());});}}).start();
+        new Thread(()->{try{Updater.download(this,r);runOnUiThread(()->{updateBusy=false;d.dismiss();if(isFinishing()||isDestroyed())return;render();installUpdate();});}catch(Exception e){runOnUiThread(()->{updateBusy=false;d.dismiss();if(isFinishing()||isDestroyed())return;Store.p(this).edit().putString("updateStatus","Ошибка скачивания: "+e.getMessage()).apply();render();toast("Ошибка обновления: "+e.getMessage());});}}).start();
     }
     void installUpdate(){
         if(!Updater.apk(this).isFile()){toast("Сначала скачай обновление");return;}

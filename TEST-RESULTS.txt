@@ -1,9 +1,6 @@
-2.1: изменения интерфейса и версии. Полная сборка и тесты не запускались в текущей среде.
-
-AntiZvonok PRO 2.0 — local source verification
-PASS: 39 deterministic checks (call rules, priority, pause, international numbers, number-file parser and size limit).
-PASS: Java syntax parsing (9 source files including tests).
-PASS: AndroidManifest and drawable/style XML parsing.
-NOT RUN: full Gradle Android build, on-device UI and call screening, Windows PowerShell registration and release.
-The workspace lacks Android SDK/Gradle. Build on Windows with original key and test the signed APK before release.
-The external spam provider is not configured by default. SIM-specific rules are not exposed because CallScreeningService does not reliably supply SIM information.
+AntiZvonok PRO 2.3 — source checks
+PASS: 55 deterministic rule and file checks (Java 21 compiler, Java 17-compatible source).
+PASS: Java 17 syntax parsing of changed Java files and tests.
+NOT RUN: full Gradle Android build, on-device UI and call screening, real external provider network and release.
+No default spam feed is configured. No invented spam numbers are distributed.
+Run release build and the integrated rule checks on Windows, then test installed APK before publication.
