@@ -31,7 +31,7 @@ public final class ScreeningService extends CallScreeningService {
                 Rules.Config c=Store.config(this);
                 Calendar now=Calendar.getInstance();
                 Rules.Contact ct=Rules.Contact.UNAVAILABLE;
-                if(c.enabled && !n.isEmpty() && (c.contactsFirst||c.unknown))ct=contact(this,raw);
+                if(c.enabled && !n.isEmpty() && (c.contactsFirst||c.unknown||c.repeat))ct=contact(this,raw);
                 Rules.Decision result=Rules.evaluate(c,n,ct,now.get(Calendar.HOUR_OF_DAY)*60+now.get(Calendar.MINUTE),raw!=null&&(raw.trim().startsWith("+")||raw.trim().startsWith("00")));
                 reason=result.blocked?result.reason:null;outcome=(result.blocked?"Заблокирован: ":"Разрешён: ")+result.reason;
             }catch(Exception ignored){reason=null;outcome="Ошибка проверки: звонок пропущен";}
