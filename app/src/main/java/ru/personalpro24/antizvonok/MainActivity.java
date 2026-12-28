@@ -139,9 +139,7 @@ public final class MainActivity extends Activity {
         add(general,text("Фильтр: "+(role()?"назначен":"не назначен")+" • Контакты: "+(contacts()?"разрешены":"нет доступа"),13,MUTED));gap(general,8);button(general,"Диагностика защиты",false,this::diagnostics);button(general,"Проверить номер",false,this::testNumber);
         button(general,"Сохранить резервную копию",false,()->createFile(15,"application/json","AntiZvonok-backup.json"));
         button(general,"Восстановить списки и настройки",false,()->openFile(16));
-        LinearLayout lookup=card();add(lookup,title("Онлайн-определитель",19));
-        if(CallerLookup.available()){toggle(lookup,"Определять звонящего","Проверять незнакомые номера через интернет. Не влияет на блокировку.","callerLookup",false);}
-        else add(lookup,text("Сервис определения компаний пока недоступен. Настраивать ничего не нужно.",14,MUTED));
+        if(CallerLookup.available()){LinearLayout lookup=card();add(lookup,title("Онлайн-определитель",19));toggle(lookup,"Определять звонящего","Проверять незнакомые номера через интернет. Не влияет на блокировку.","callerLookup",false);}
         LinearLayout c=card();add(c,title("Расписание",19));gap(c,12);toggle(c,"По расписанию","Все правила активны только в указанное время","scheduled",false);
         Rules.Config cfg=Store.config(this);button(c,"Начало: "+clock(cfg.start),false,()->pickTime("start",cfg.start));button(c,"Конец: "+clock(cfg.end),false,()->pickTime("end",cfg.end));add(c,text("Одинаковые начало и конец: круглосуточно.",13,MUTED));
         LinearLayout sim=card();add(sim,title("Две SIM-карты",19));add(sim,text("Общие правила для обеих SIM, если Android передаёт вызовы фильтру. Отдельная SIM в данных фильтра не гарантируется.",14,MUTED));
