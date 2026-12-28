@@ -8,10 +8,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.*;
 
 final class CallerLookup {
+    private static final String PROVIDER = ""; // Developer-managed licensed endpoint only.
+    static boolean available(){return !PROVIDER.isEmpty();}
     private static final ExecutorService worker=new ThreadPoolExecutor(1,1,0L,TimeUnit.MILLISECONDS,new ArrayBlockingQueue<>(8),new ThreadPoolExecutor.DiscardPolicy());
     static void request(Context c,String n,java.util.function.Consumer<String> result){
         if(!Rules.validNumber(n)||!Store.p(c).getBoolean("callerLookup",false))return;
-        String endpoint=Store.p(c).getString("callerEndpoint","");
+        String endpoint=PROVIDER;
         if(endpoint.isEmpty())return;
         Context app=c.getApplicationContext();
         worker.execute(()->{
