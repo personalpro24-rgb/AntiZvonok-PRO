@@ -10,8 +10,8 @@ android {
         applicationId 'ru.personalpro24.antizvonok'
         minSdk 29
         targetSdk 35
-        versionCode 9
-        versionName '3.0'
+        versionCode 10
+        versionName '3.1'
     }
     signingConfigs {
         if (keyFile && keyPass && aliasName && aliasPass) {
